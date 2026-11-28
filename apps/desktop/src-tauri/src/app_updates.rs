@@ -111,10 +111,11 @@ pub async fn check_app_update(webview: tauri::Webview<AppRuntime>) -> UpdateChec
       .timeout(Duration::from_secs(30));
     // Fixture endpoints are configured by the isolated E2E runtime.
     if !crate::runtime_environment::is_e2e_active() {
-      let endpoints = updater_channel::endpoints_for(&context.channel)
-        .iter()
-        .map(|endpoint| endpoint.parse())
-        .collect::<Result<Vec<_>, _>>()?;
+      let endpoints =
+        updater_channel::endpoints_for(&webview.config().identifier, &context.channel)
+          .iter()
+          .map(|endpoint| endpoint.parse())
+          .collect::<Result<Vec<_>, _>>()?;
       builder = builder.endpoints(endpoints)?;
     }
     if context.channel == UpdateChannel::Nightly {

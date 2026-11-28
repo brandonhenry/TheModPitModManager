@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
+import { useCheckUpdates } from "@/hooks/use-check-updates";
+import { usePersistedStore } from "@/lib/store";
 import {
   defaultGames,
   getCatalog,
@@ -19,6 +21,8 @@ import type { Game, InstallLink, Library, Operation } from "./api";
 import { ListingPanel } from "./catalog";
 import { browseModsUrl, PIT_SOURCE } from "./game-switcher";
 import { LibraryPanel } from "./library";
+import { PitNativeUpdateButton } from "./native-update-button";
+import { findLibraryUpdate } from "./release-selection";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./pit.css";
 
@@ -78,7 +82,18 @@ function GamePanel({
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const listing = params.get("listing");
+  const selectedArtifact = params.get("artifact");
   const inLibrary = params.get("view") === "library" && game.id !== "deadlock";
+  const nativeEntry = usePersistedStore((state) =>
+    game.id === "deadlock" && listing
+      ? state.localMods.find(
+          (entry) =>
+            entry.source?.sourceId === "the-mod-pit" &&
+            entry.source.listingId === listing,
+        )
+      : undefined,
+  );
+  const { updatableMods } = useCheckUpdates();
   const catalog = useQuery({
     queryKey: ["pit-catalog", game.id],
     queryFn: () => getCatalog(game.id),
@@ -94,8 +109,21 @@ function GamePanel({
   const library = useQuery({
     queryKey: ["pit-library", game.id],
     queryFn: () => getLibrary(game.id),
-    enabled: inLibrary,
+    enabled: game.id !== "deadlock" && (inLibrary || !!listing),
   });
+  const matching = library.data?.mods.filter(
+    (entry) =>
+      entry.listing === listing &&
+      (!selectedArtifact || entry.artifact === selectedArtifact),
+  );
+  const installed = matching?.length === 1 ? matching[0] : undefined;
+  const availableUpdate =
+    installed && findLibraryUpdate(detail.data?.item, installed);
+  const nativeUpdate =
+    nativeEntry &&
+    updatableMods.find(
+      (candidate) => candidate.mod.remoteId === nativeEntry.remoteId,
+    );
   const mutate = useMutation<
     Library | void,
     Error,
@@ -204,8 +232,30 @@ function GamePanel({
           game={game}
           item={detail.data.item}
           releaseId={params.get("release")}
-          artifactId={params.get("artifact")}
+          artifactId={selectedArtifact}
           pending={mutate.isPending}
+          updateAction={
+            nativeEntry ? (
+              <PitNativeUpdateButton update={nativeUpdate} />
+            ) : availableUpdate && installed ? (
+              <button
+                className='pit-button pit-primary'
+                disabled={mutate.isPending}
+                onClick={() =>
+                  mutate.mutate({
+                    link: {
+                      game: game.id,
+                      listing,
+                      release: availableUpdate.release.id,
+                      artifact: availableUpdate.artifact.id,
+                    },
+                    replaceId: installed.id,
+                  })
+                }>
+                {t("pit.updateMod")}
+              </button>
+            ) : undefined
+          }
           onOpenError={setError}
           onBack={() =>
             navigate(

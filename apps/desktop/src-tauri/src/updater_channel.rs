@@ -3,6 +3,9 @@ use std::path::PathBuf;
 
 use crate::app_runtime::{AppHandle, AppRuntime};
 
+const PIT_IDENTIFIER: &str = "com.themodpit.modmanager";
+const PIT_ENDPOINTS: [&str; 1] = ["https://themodpit.com/api/v1/manager/update"];
+
 // API first: Kaspersky flags processes that poll GitHub release downloads
 // (NetTool.GitHubGetRepo.HTTP.C&C). GitHub stays as the fallback.
 const STABLE_ENDPOINTS: [&str; 2] = [
@@ -23,7 +26,10 @@ const CEF_NIGHTLY_ENDPOINTS: [&str; 2] = [
   "https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/download/nightly/latest-cef.json",
 ];
 
-pub(crate) fn endpoints_for(channel: &UpdateChannel) -> &'static [&'static str] {
+pub(crate) fn endpoints_for(identifier: &str, channel: &UpdateChannel) -> &'static [&'static str] {
+  if identifier == PIT_IDENTIFIER {
+    return &PIT_ENDPOINTS;
+  }
   match channel {
     UpdateChannel::Stable => {
       if cfg!(feature = "cef") {
@@ -61,6 +67,9 @@ fn channel_config_path(identifier: &str) -> Option<PathBuf> {
 }
 
 pub fn resolve_channel(identifier: &str) -> UpdateChannel {
+  if identifier == PIT_IDENTIFIER && !crate::runtime_environment::is_e2e_active() {
+    return UpdateChannel::Stable;
+  }
   channel_config_path(identifier)
     .and_then(|path| std::fs::read_to_string(&path).ok())
     .and_then(|contents| serde_json::from_str::<ChannelConfig>(&contents).ok())
@@ -86,12 +95,9 @@ pub fn apply_to_context(context: &mut tauri::Context<AppRuntime>) {
   }
 
   let identifier = context.config().identifier.clone();
-  if identifier == "com.themodpit.modmanager" {
-    return;
-  }
   let channel = resolve_channel(&identifier);
 
-  let endpoints = endpoints_for(&channel);
+  let endpoints = endpoints_for(&identifier, &channel);
 
   log::info!("Updater channel resolved: {channel:?}, endpoints: {endpoints:?}");
 
@@ -119,6 +125,13 @@ pub fn set_update_channel(app: AppHandle, channel: String) -> Result<(), String>
     _ => return Err(format!("Invalid channel: {channel}")),
   };
 
+  if identifier == PIT_IDENTIFIER
+    && parsed == UpdateChannel::Nightly
+    && !crate::runtime_environment::is_e2e_active()
+  {
+    return Err("The Mod Pit publishes stable updates only.".to_string());
+  }
+
   let path = channel_config_path(identifier)
     .ok_or_else(|| "Could not determine config directory".to_string())?;
 
@@ -134,4 +147,19 @@ pub fn set_update_channel(app: AppHandle, channel: String) -> Result<(), String>
 
   log::info!("Updater channel preference saved: {channel}");
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn mod_pit_does_not_use_upstream_updates_on_either_channel() {
+    for channel in [UpdateChannel::Stable, UpdateChannel::Nightly] {
+      assert_eq!(
+        endpoints_for(PIT_IDENTIFIER, &channel),
+        ["https://themodpit.com/api/v1/manager/update"]
+      );
+    }
+  }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "The Mod Pit Mod Manager",
   "mainBinaryName": "TheModPitModManager",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "identifier": "com.themodpit.modmanager",
   "build": {
     "beforeDevCommand": "pnpm ui:dev",
@@ -62,7 +62,8 @@
       "windows": {
         "installMode": "passive"
       },
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkzMkQ2MkQwOUVEMTdGNTEKUldSUmY5R2UwR0l0azBvd0cvaXhnWEtlMUhjdjZLallKVjRUU240ZlFtOXd3SG5mbnVUWWp0ci8K",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU3RENFOEU0MjQwNzM3MjIKUldRaU53Y2s1T2pjNTB3dm4zcVI5Q3NYcnkraGM0cHFXK0ZtaTRER1FwbURhRFFnVmF5RWIwUHQK",
+      "requireSignedVersion": true,
       "endpoints": []
     },
     "deep-link": {

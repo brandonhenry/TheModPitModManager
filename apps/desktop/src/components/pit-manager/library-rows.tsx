@@ -12,29 +12,7 @@ import type {
   Release,
 } from "./api";
 import { PitSelect } from "./select";
-
-function resolveRelease(
-  listing: Listing | undefined,
-  entry: LibraryMod,
-  latest: boolean,
-) {
-  const release = latest
-    ? listing?.releases[0]
-    : listing?.releases.find(
-        (row) => row.id === (entry.release ?? "v" + entry.version),
-      );
-  const artifact = release?.artifacts.find(
-    (file) => file.id === entry.artifact,
-  );
-  return release && artifact ? { release, artifact } : undefined;
-}
-
-function isUpdate(entry: LibraryMod, release: Release, artifact: Artifact) {
-  return (
-    (entry.release ?? "v" + entry.version) !== release.id ||
-    (entry.sha256 !== null && entry.sha256 !== artifact.sha256)
-  );
-}
+import { findLibraryUpdate, findLibraryRelease } from "./release-selection";
 
 function findConflicts(entry: LibraryMod, enabled: LibraryMod[]) {
   return enabled.filter(
@@ -74,12 +52,8 @@ export function LibraryRows({
   );
   const rows = library.mods.map((entry) => {
     const listing = entry.listing ? listingsById.get(entry.listing) : undefined;
-    const latest = resolveRelease(listing, entry, true);
-    const reinstall = resolveRelease(listing, entry, false);
-    const update =
-      latest && isUpdate(entry, latest.release, latest.artifact)
-        ? latest
-        : undefined;
+    const reinstall = findLibraryRelease(listing, entry);
+    const update = findLibraryUpdate(listing, entry);
     return { entry, listing, reinstall, update };
   });
   const updateCount = rows.filter((row) => row.update).length;

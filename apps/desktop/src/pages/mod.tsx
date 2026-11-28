@@ -54,6 +54,7 @@ import { OutdatedModWarning } from "@/components/mod-management/outdated-mod-war
 import { ReinstallModButton } from "@/components/mod-management/reinstall-mod-button";
 import { StaleModWarning } from "@/components/mod-management/stale-mod-warning";
 import { BatchUpdateDialog } from "@/components/my-mods/batch-update-dialog";
+import { PitNativeUpdateButton } from "@/components/pit-manager/native-update-button";
 import { UpdateButton } from "@/components/my-mods/update-button";
 import { BrokenModButton } from "@/components/reports/report-button";
 import ErrorBoundary from "@/components/shared/error-boundary";
@@ -153,7 +154,7 @@ const Mod = () => {
   const developerMode = usePersistedStore((state) => state.developerMode);
   const setModDownloads = usePersistedStore((state) => state.setModDownloads);
   const localMod = usePersistedStore((state) =>
-    findLocalMod(state.localMods, mod?.remoteId),
+    findLocalMod(state.localMods, params.id),
   );
   const thumbnail = useLocalModThumbnail(localMod);
   const images = thumbnail.data ? [thumbnail.data] : (mod?.images ?? []);
@@ -303,6 +304,9 @@ const Mod = () => {
     () =>
       updatableMods.filter((update) => update.mod.remoteId === mod?.remoteId),
     [updatableMods, mod?.remoteId],
+  );
+  const pitUpdate = currentModUpdate.find(
+    (update) => update.mod.source?.sourceId === "the-mod-pit",
   );
 
   const effectiveUpdateData = useMemo(() => {
@@ -543,7 +547,10 @@ const Mod = () => {
                       <ModCommissionButton authorId={mod.modAuthorId} />
                     )}
                     <FavoriteButton remoteId={mod.remoteId} variant='inline' />
-                    {hasUpdate && nativeDownloadsAllowed && (
+                    {localMod?.source?.sourceId === "the-mod-pit" && (
+                      <PitNativeUpdateButton update={pitUpdate} />
+                    )}
+                    {!pitUpdate && hasUpdate && nativeDownloadsAllowed && (
                       <UpdateButton
                         onClick={() => setUpdateDialogOpen(true)}
                         size='default'

@@ -28,6 +28,7 @@ import {
 import { ProfileShareDialog } from "../profiles/profile-share-dialog";
 import UserMenu from "../user/user-menu";
 import Profile from "./profile";
+import { RefreshPageButton } from "./refresh-page-button";
 
 export const Toolbar = () => {
   const { t } = useTranslation();
@@ -198,6 +199,7 @@ export const Toolbar = () => {
             <Separator className='mx-0.5 h-4' orientation='vertical' />
           )}
 
+          <RefreshPageButton />
           <UserMenu />
         </div>
       </div>

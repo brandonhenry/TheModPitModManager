@@ -18,6 +18,11 @@ import { modDownloadsQueryOptions } from "@/hooks/use-mod-downloads";
 import { formatSize } from "@/lib/utils";
 import logger from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
+import {
+  getNativeSourceRecord,
+  nativeModDownloads,
+  toNativeModDto,
+} from "@/lib/mod-sources";
 import { backsUpUpdate, useBatchUpdate } from "@/hooks/use-batch-update";
 import { BatchUpdateFailureDetails } from "@/components/my-mods/batch-update-failure-details";
 import { FileSelectorDialog } from "@/components/downloads/file-selector-dialog";
@@ -34,6 +39,7 @@ interface BatchUpdateDialogProps {
   onOpenChange: (open: boolean) => void;
   updates: ModUpdateCandidate[];
   isSingleMod?: boolean;
+  startImmediately?: boolean;
   operation?: "update" | "reinstall" | "edition";
 }
 
@@ -42,6 +48,7 @@ export const BatchUpdateDialog = ({
   onOpenChange,
   updates,
   isSingleMod = false,
+  startImmediately = false,
   operation = "update",
 }: BatchUpdateDialogProps) => {
   const { t } = useTranslation();
@@ -56,12 +63,14 @@ export const BatchUpdateDialog = ({
     confirmNativeChoices,
   } = useBatchUpdate();
   const pendingSelection = pendingSelections[0];
-  const pendingNative = open
-    ? updatableMods.find((update) => update.nativeSelectionRequired)
-    : undefined;
   const skipModUpdate = usePersistedStore((state) => state.skipModUpdate);
   const queryClient = useQueryClient();
   const [refreshingFiles, setRefreshingFiles] = useState(false);
+  const pendingNative =
+    open && !refreshingFiles
+      ? updatableMods.find((update) => update.nativeSelectionRequired)
+      : undefined;
+  const immediateStarted = useRef(false);
   // The refresh below writes the downloads query, which hands the mod page a
   // new `updates` array; keying on mod ids keeps that from refetching forever.
   const updatesRef = useRef(updates);
@@ -83,7 +92,7 @@ export const BatchUpdateDialog = ({
     },
   });
 
-  const { reset: resetBatchUpdate } = batchUpdateMutation;
+  const { mutate: runUpdate, reset: resetBatchUpdate } = batchUpdateMutation;
   const localMods = usePersistedStore((state) => state.localMods);
   const profiles = usePersistedStore((state) => state.profiles);
   const targets =
@@ -152,6 +161,7 @@ export const BatchUpdateDialog = ({
 
   useEffect(() => {
     if (!open) {
+      immediateStarted.current = false;
       resetBatchUpdate();
       prepareUpdates([]);
       return;
@@ -166,6 +176,25 @@ export const BatchUpdateDialog = ({
     void Promise.all(
       pending.map(async (update) => {
         try {
+          if (startImmediately) {
+            const { source, listing, remoteId } = await getNativeSourceRecord(
+              update.mod.remoteId,
+            );
+            if (
+              !source.enabled ||
+              source.removed ||
+              listing.availability !== "available" ||
+              !listing.release
+            ) {
+              return { ...update, downloads: [] };
+            }
+            return {
+              ...update,
+              mod: toNativeModDto(source, listing, remoteId),
+              downloads: nativeModDownloads(source, listing),
+              nativeInstallation: listing.release.installation,
+            };
+          }
           const { downloads } = await queryClient.fetchQuery({
             ...modDownloadsQueryOptions(update.mod.remoteId),
             staleTime: 0,
@@ -173,13 +202,26 @@ export const BatchUpdateDialog = ({
           return downloads.length > 0 ? { ...update, downloads } : update;
         } catch (error) {
           logger.withError(error).warn("Failed to refresh update files");
-          return update;
+          return startImmediately ? { ...update, downloads: [] } : update;
         }
       }),
     ).then((fresh) => {
       if (cancelled) return;
-      prepareUpdates(fresh);
+      const prepared = prepareUpdates(fresh);
       setRefreshingFiles(false);
+      const [target] = prepared;
+      if (
+        startImmediately &&
+        !immediateStarted.current &&
+        prepared.length === 1 &&
+        target &&
+        !target.nativeSelectionRequired &&
+        target.selectedDownloads.length > 0 &&
+        !usePersistedStore.getState().batchUpdateProgress
+      ) {
+        immediateStarted.current = true;
+        runUpdate([target]);
+      }
     });
     return () => {
       cancelled = true;
@@ -189,9 +231,11 @@ export const BatchUpdateDialog = ({
     open,
     updateIds,
     operation,
+    startImmediately,
     prepareUpdates,
     queryClient,
     resetBatchUpdate,
+    runUpdate,
   ]);
 
   const handleSkip = (mod: ModUpdateCandidate["mod"], updatedAt: number) => {
@@ -356,7 +400,7 @@ export const BatchUpdateDialog = ({
                   {t(hasFailures ? "common.close" : "common.cancel")}
                 </Button>
                 <Button
-                  onClick={() => batchUpdateMutation.mutate(pendingUpdates)}
+                  onClick={() => runUpdate(pendingUpdates)}
                   disabled={
                     batchUpdateMutation.isPending ||
                     refreshingFiles ||

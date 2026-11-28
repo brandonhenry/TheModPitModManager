@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowSquareOut } from "@phosphor-icons/react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -13,6 +14,7 @@ export function ListingPanel({
   releaseId,
   artifactId,
   pending,
+  updateAction,
   onInstall,
   onChoice,
   onBack,
@@ -23,6 +25,7 @@ export function ListingPanel({
   releaseId: string | null;
   artifactId: string | null;
   pending: boolean;
+  updateAction?: ReactNode;
   onInstall: (release: Release, artifact: Artifact) => void;
   onChoice: (release: string, artifact?: string) => void;
   onBack: () => void;
@@ -77,6 +80,7 @@ export function ListingPanel({
           {item.stats.downloads !== undefined && (
             <p>{t("pit.downloads", { count: item.stats.downloads })}</p>
           )}
+          {updateAction}
           {item.releases.length > 0 && (
             <>
               <PitSelect

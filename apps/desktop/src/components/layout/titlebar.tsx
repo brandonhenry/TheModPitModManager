@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useGlobalShortcuts } from "@/hooks/use-global-shortcuts";
+import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { GITHUB_REPO } from "@/lib/constants";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -51,6 +52,7 @@ interface MenuGroup {
 export const Titlebar = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { checkForUpdates } = useCheckForUpdates();
   const getActiveProfile = usePersistedStore((s) => s.getActiveProfile);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const [showAboutDialog, setShowAboutDialog] = useState(false);
@@ -137,14 +139,7 @@ export const Titlebar = () => {
     navigate("/settings");
   };
 
-  const handleCheckForUpdates = async () => {
-    try {
-      await openUrl("https://themodpit.com/mod-manager");
-    } catch (error) {
-      logger.withError(error).error("Failed to open The Mod Pit releases");
-      toast.error(t("pit.openFailed"));
-    }
-  };
+  const handleCheckForUpdates = () => checkForUpdates();
 
   const handleExit = async () => {
     try {
