@@ -36,8 +36,7 @@ export function LibraryPanel({
           ? undefined
           : [{ name: t("pit.archive"), extensions }],
       });
-      if (typeof path === "string")
-        run({ type: directory ? "root" : "import", path });
+      if (path !== null) run({ type: directory ? "root" : "import", path });
     } catch {
       onError(t("pit.pickerFailed"));
     }

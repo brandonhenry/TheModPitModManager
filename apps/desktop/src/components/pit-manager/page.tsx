@@ -25,6 +25,7 @@ import {
 import type { Game, InstallLink, Library, Operation } from "./api";
 import { CatalogCards, ListingPanel } from "./catalog";
 import { LibraryPanel } from "./library";
+// oxlint-disable-next-line import/no-unassigned-import
 import "./pit.css";
 
 export function PitLinkListener() {
@@ -251,14 +252,15 @@ function GamePanel({
           pending={mutate.isPending}
           onOpenError={setError}
           onBack={() => update({ game: game.id })}
-          onChoice={(release, artifact) =>
-            update({
+          onChoice={(release, artifact) => {
+            const choice: Record<string, string> = {
               game: game.id,
               listing,
               release,
-              ...(artifact ? { artifact } : {}),
-            })
-          }
+            };
+            if (artifact) choice.artifact = artifact;
+            update(choice);
+          }}
           onInstall={(release, artifact) =>
             mutate.mutate({
               link: {

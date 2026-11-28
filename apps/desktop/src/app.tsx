@@ -39,6 +39,7 @@ import { useDeepLink, useOneClickInstall } from "./hooks/use-deep-link";
 import { RemoteInstallPairDialog } from "./components/remote-install-pair-dialog";
 import { useIngestToolInit } from "./hooks/use-ingest-tool-init";
 import { useLanguageListener } from "./hooks/use-language-listener";
+import { useOnboarding } from "./hooks/use-onboarding";
 import { useMissingVpkDetection } from "./hooks/use-missing-vpk-detection";
 import { LibraryMaintenanceRenderer } from "./components/library-maintenance-renderer";
 import { LiveBridgeRenderer } from "./components/live-bridge-renderer";
@@ -78,6 +79,7 @@ const DeepLinkListener = () => {
 
 const App = ({ runtime, storage }: AppProps) => {
   const integrations = runtime.integrations;
+  const { showOnboarding } = useOnboarding();
   useLanguageListener();
   useCrosshairConfigReconciliation();
   useGameinfoAutoReset();
@@ -223,7 +225,7 @@ const App = ({ runtime, storage }: AppProps) => {
                           <LiveBridgeRenderer />
                           <GameGuardRenderer />
                           <DeepLinkListener />
-                          <NativeSourceLinkHandler />
+                          {!showOnboarding && <NativeSourceLinkHandler />}
                           <RemoteInstallPairDialog />
                           <FilePermissionsRenderer />
                           <PerformanceRenderer />

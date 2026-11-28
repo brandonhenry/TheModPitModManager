@@ -325,7 +325,7 @@ pub(super) fn save(game: &Game, base: &Path, old: &Library, mut next: Library) -
   };
   save_json(&base.join("pending.json"), &journal)?;
   for stage in stages {
-    stage.keep();
+    let _ = stage.keep();
   }
   let apply: Result<()> = (|| {
     for change in &journal.changes {

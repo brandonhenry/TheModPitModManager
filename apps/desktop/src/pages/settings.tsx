@@ -52,7 +52,6 @@ import { useLocation, useNavigate } from "react-router";
 import { useConfirm } from "@/components/providers/alert-dialog";
 import AddSettingDialog from "@/components/settings/add-setting";
 import { AddonsBackupManagement } from "@/components/settings/addons-backup-management";
-import { AutoUpdateToggle } from "@/components/settings/auto-update-toggle";
 import { AutoexecSettings } from "@/components/settings/autoexec-settings";
 import { DeveloperModeToggle } from "@/components/settings/developer-mode-toggle";
 import { FeatureFlagsSettings } from "@/components/settings/feature-flags-settings";
@@ -98,7 +97,6 @@ import { SettingsSearch } from "@/components/settings/settings-search";
 import SystemSettings from "@/components/settings/system-settings";
 import ThemeSwitcher from "@/components/settings/theme-switcher";
 import { TrayToggles } from "@/components/settings/tray-toggles";
-import { UpdateChannelSelect } from "@/components/settings/update-channel-select";
 import VolumeControl from "@/components/settings/volume-control";
 import ErrorBoundary from "@/components/shared/error-boundary";
 import { NetworkDiagnosticsButton } from "@/components/shared/network-diagnostics-dialog";
@@ -832,8 +830,6 @@ const CustomSettings = ({ value }: { value?: string }) => {
               <div className='grid grid-cols-1 gap-4'>
                 <SystemSettings ids={["launch-vanilla-no-args"]} />
                 <TrayToggles />
-                <AutoUpdateToggle />
-                <UpdateChannelSelect />
                 <DeveloperModeToggle />
                 <ForgeInstallToggle />
                 <LinuxGpuToggle />
