@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { FontInstallDialog } from "./components/downloads/font-install-dialog";
 import { ProgressProvider } from "./components/downloads/progress-indicator";
 import { ForgeInstallRenderer } from "./components/forge-install-renderer";
@@ -80,6 +80,8 @@ const DeepLinkListener = () => {
 const App = ({ runtime, storage }: AppProps) => {
   const integrations = runtime.integrations;
   const { showOnboarding } = useOnboarding();
+  const location = useLocation();
+  const browsingCatalog = location.pathname === "/manager";
   useLanguageListener();
   useCrosshairConfigReconciliation();
   useGameinfoAutoReset();
@@ -239,7 +241,7 @@ const App = ({ runtime, storage }: AppProps) => {
                             open={showUpdateDialog}
                             update={update}
                           />
-                          <OnboardingWizard />
+                          {!browsingCatalog && <OnboardingWizard />}
                           <TelemetryConsentDialog />
                           <FontInstallDialog
                             fonts={activePendingFontInstall?.fonts ?? []}

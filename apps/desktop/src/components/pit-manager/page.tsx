@@ -1,16 +1,12 @@
-import { ArrowSquareOut, GameController, Play } from "@phosphor-icons/react";
+import { Play } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { WindowTitlebar } from "@/components/layout/window-controls/window-titlebar";
-import { TauriAppWindowProvider } from "@/components/layout/window-controls/window-context";
+import { useNavigate, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
-import mark from "./mark.png";
 import {
   defaultGames,
   getCatalog,
@@ -20,7 +16,6 @@ import {
   install,
   installDeadlock,
   operate,
-  SITE,
 } from "./api";
 import type { Game, InstallLink, Library, Operation } from "./api";
 import { CatalogCards, ListingPanel } from "./catalog";
@@ -123,7 +118,7 @@ function GamePanel({
       if (result) client.setQueryData(["pit-library", game.id], result);
       if ("link" in action) {
         if (game.id === "deadlock") {
-          navigate("/deadlock-tools");
+          navigate("/my-mods");
           return;
         }
         if (action.replaceId) {
@@ -149,7 +144,7 @@ function GamePanel({
   });
   const current = inLibrary ? library : listing ? detail : catalog;
   return (
-    <main className='pit-main'>
+    <main className='pit pit-main'>
       <div className='pit-heading'>
         <div>
           <p className='pit-game-kind'>
@@ -162,56 +157,34 @@ function GamePanel({
           <h1>{game.name}</h1>
         </div>
         <div className='pit-heading-actions'>
-          {game.id === "deadlock" ? (
-            <Link className='pit-button pit-primary' to='/deadlock-tools'>
-              <GameController size={19} />
-              {t("pit.deadlockTools")}
-            </Link>
-          ) : (
-            game.steamAppId && (
-              <>
-                <button
-                  className='pit-button'
-                  disabled={mutate.isPending}
-                  onClick={() =>
-                    mutate.mutate({ op: { type: "launch", modded: false } })
-                  }>
-                  {t("pit.launchStock")}
-                </button>
-                <button
-                  className='pit-button pit-primary'
-                  disabled={mutate.isPending}
-                  onClick={() =>
-                    mutate.mutate({ op: { type: "launch", modded: true } })
-                  }>
-                  <Play size={17} />
-                  {t(
-                    game.installMode === "managed"
-                      ? "pit.launchModded"
-                      : "pit.launchSteam",
-                  )}
-                </button>
-              </>
-            )
+          {game.id !== "deadlock" && game.steamAppId && (
+            <>
+              <button
+                className='pit-button'
+                disabled={mutate.isPending}
+                onClick={() =>
+                  mutate.mutate({ op: { type: "launch", modded: false } })
+                }>
+                {t("pit.launchStock")}
+              </button>
+              <button
+                className='pit-button pit-primary'
+                disabled={mutate.isPending}
+                onClick={() =>
+                  mutate.mutate({ op: { type: "launch", modded: true } })
+                }>
+                <Play size={17} />
+                {t(
+                  game.installMode === "managed"
+                    ? "pit.launchModded"
+                    : "pit.launchSteam",
+                )}
+              </button>
+            </>
           )}
         </div>
       </div>
-      <nav className='pit-tabs' aria-label={t("pit.gameViews")}>
-        <button
-          aria-current={!inLibrary ? "page" : undefined}
-          onClick={() => update({ game: game.id })}>
-          {t("pit.catalog")}
-        </button>
-        {game.id === "deadlock" ? (
-          <Link to='/my-mods'>{t("pit.library")}</Link>
-        ) : (
-          <button
-            aria-current={inLibrary ? "page" : undefined}
-            onClick={() => update({ game: game.id, view: "library" })}>
-            {t("pit.library")}
-          </button>
-        )}
-      </nav>
+
       {game.id === "deadlock" && !listing && <DeadlockMigration />}
       {error && (
         <p className='pit-alert pit-failure' role='alert'>
@@ -296,9 +269,7 @@ function GamePanel({
 }
 
 export default function PitManager() {
-  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const [error, setError] = useState("");
   const query = useQuery({
     queryKey: ["pit-games"],
     queryFn: getGames,
@@ -307,59 +278,7 @@ export default function PitManager() {
   const games = query.data?.games ?? defaultGames;
   const game =
     games.find((entry) => entry.id === params.get("game")) ?? defaultGames[0];
-
   return (
-    <TauriAppWindowProvider>
-      <div className='pit'>
-        <WindowTitlebar className='pit-titlebar'>
-          <div className='pit-title' data-tauri-drag-region>
-            <img src={mark} alt='' />
-            <span data-tauri-drag-region>{t("pit.manager")}</span>
-          </div>
-        </WindowTitlebar>
-        <div className='pit-workspace'>
-          <aside className='pit-sidebar'>
-            <nav aria-label={t("pit.games")}>
-              <p>{t("pit.games")}</p>
-              {games.map((entry) => (
-                <button
-                  key={entry.id}
-                  aria-current={game.id === entry.id ? "page" : undefined}
-                  onClick={() => setParams({ game: entry.id })}>
-                  <GameController size={18} />
-                  <span>{entry.name}</span>
-                </button>
-              ))}
-              {query.isError && (
-                <button onClick={() => void query.refetch()}>
-                  {t("pit.retryGames")}
-                </button>
-              )}
-            </nav>
-            <button
-              className='pit-site'
-              onClick={() => {
-                void openUrl(SITE + "/mod-manager").catch(() =>
-                  setError(t("pit.openFailed")),
-                );
-              }}>
-              <ArrowSquareOut size={17} />
-              {t("pit.siteAndUpdates")}
-            </button>
-            {error && (
-              <p role='alert' className='pit-muted'>
-                {error}
-              </p>
-            )}
-          </aside>
-          <GamePanel
-            key={game.id}
-            game={game}
-            params={params}
-            update={setParams}
-          />
-        </div>
-      </div>
-    </TauriAppWindowProvider>
+    <GamePanel key={game.id} game={game} params={params} update={setParams} />
   );
 }

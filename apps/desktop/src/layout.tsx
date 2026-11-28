@@ -1,5 +1,3 @@
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { Dialog } from "@deadlock-mods/ui/components/dialog";
 import {
   SidebarInset,
@@ -16,6 +14,7 @@ import { GameConfigBanner } from "./components/layout/game-config-banner";
 import { GlobalFileDrop } from "./components/layout/global-file-drop";
 import { AddModDialog } from "./components/mod-creation/add-mod-dialog";
 import { LaunchOverlay } from "./components/layout/launch-overlay";
+import { useWorkspaceGame } from "./components/pit-manager/game-switcher";
 import { Titlebar } from "./components/layout/titlebar";
 import { WhatsNewDialog } from "./components/layout/whats-new-dialog";
 import { GlobalAudioPlayer } from "./components/global-audio-player";
@@ -25,7 +24,7 @@ import { usePageTracking } from "./hooks/use-page-tracking";
 import { useWhatsNew } from "./hooks/use-whats-new";
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
-  const { t } = useTranslation();
+  const deadlock = useWorkspaceGame() === "deadlock";
   const { showWhatsNew, markVersionAsSeen } = useWhatsNew();
   usePageTracking();
   useExternalPluginNotifications();
@@ -36,24 +35,17 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         <ScrollBackButtonProvider>
           <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
             <Titlebar />
-            <div className='border-b border-border bg-background px-4 py-1'>
-              <Link
-                className='text-sm text-primary underline-offset-4 hover:underline'
-                to='/manager'>
-                {t("pit.backToGames")}
-              </Link>
-            </div>
-            <GameConfigBanner />
-            <BisectRenderer />
+            {deadlock && <GameConfigBanner />}
+            {deadlock && <BisectRenderer />}
             <div className='relative flex min-h-0 flex-1 overflow-hidden'>
               <AppSidebar />
-              <SidebarInset className='flex min-h-0 flex-1 flex-col'>
+              <SidebarInset className='flex min-h-0 flex-1 flex-col bg-transparent'>
                 <div className='relative z-[2] flex min-h-0 flex-1 flex-col overflow-hidden'>
-                  <CatalogSyncProgress />
+                  {deadlock && <CatalogSyncProgress />}
                   {children}
                 </div>
               </SidebarInset>
-              <LaunchOverlay />
+              {deadlock && <LaunchOverlay />}
             </div>
             <BottomBar />
           </SidebarProvider>
@@ -66,7 +58,7 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
       />
       <GlobalAudioPlayer />
       <FeatureHintsRenderer />
-      <GlobalFileDrop />
+      {deadlock && <GlobalFileDrop />}
       <AddModDialog />
       <BulkActionRecapDialog action='disable' />
       <BulkActionRecapDialog action='delete' />

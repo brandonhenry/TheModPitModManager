@@ -18,8 +18,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useGlobalShortcuts } from "@/hooks/use-global-shortcuts";
-import useUpdateManager from "@/hooks/use-update-manager";
-import { showAppUpdateError } from "@/lib/app-update-notifications";
 import { GITHUB_REPO } from "@/lib/constants";
 import { createLogger } from "@/lib/logger";
 import { usePersistedStore } from "@/lib/store";
@@ -53,7 +51,6 @@ interface MenuGroup {
 export const Titlebar = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { checkForUpdates, updateAndRelaunch } = useUpdateManager();
   const getActiveProfile = usePersistedStore((s) => s.getActiveProfile);
   const markFeatureUsed = usePersistedStore((state) => state.markFeatureUsed);
   const [showAboutDialog, setShowAboutDialog] = useState(false);
@@ -142,23 +139,10 @@ export const Titlebar = () => {
 
   const handleCheckForUpdates = async () => {
     try {
-      const update = await checkForUpdates();
-      if (update) {
-        toast.info(t("update.available"), {
-          action: {
-            label: t("about.installUpdate"),
-            onClick: () => {
-              void updateAndRelaunch(update).catch((error) => {
-                showAppUpdateError(error instanceof Error ? error : null);
-              });
-            },
-          },
-        });
-      } else {
-        toast.info(t("about.latestVersion"));
-      }
+      await openUrl("https://themodpit.com/mod-manager");
     } catch (error) {
-      showAppUpdateError(error instanceof Error ? error : null);
+      logger.withError(error).error("Failed to open The Mod Pit releases");
+      toast.error(t("pit.openFailed"));
     }
   };
 

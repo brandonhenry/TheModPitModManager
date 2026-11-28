@@ -51,9 +51,10 @@ import { isDownloadInProgress } from "@/lib/download/status";
 import type { FeatureHintId } from "@/lib/feature-hints";
 import { usePersistedStore } from "@/lib/store";
 import type { ExternalPluginSummary } from "@/types/generated/ExternalPluginSummary";
+import { useWorkspaceGame } from "@/components/pit-manager/game-switcher";
+import { SITE } from "@/components/pit-manager/api";
 import { BrandingHeader } from "./branding";
 import { SidebarCollapse } from "./sidebar-collapse";
-import { SidebarSocials } from "./sidebar-socials";
 
 type SidebarItem = {
   id: string;
@@ -149,6 +150,14 @@ const getSidebarItems = (
       tooltipLabel: t("navigation.myMods"),
       url: "/my-mods",
       icon: PackageIcon,
+      group: "mods",
+    },
+    {
+      id: "pit-catalog",
+      title: () => <span>{t("pit.catalog")}</span>,
+      tooltipLabel: t("pit.catalog"),
+      url: "/manager",
+      icon: GlobeHemisphereWestIcon,
       group: "mods",
     },
     {
@@ -353,9 +362,17 @@ const SidebarItemComponent = ({
 }: SidebarItemProps) => {
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  const [pathname, search] = item.url?.split("?") ?? [];
+  const current = new URLSearchParams(location.search);
+  const target = new URLSearchParams(search);
+  const sameWorkspace =
+    (current.get("game") ?? "deadlock") ===
+      (target.get("game") ?? "deadlock") &&
+    current.get("view") === target.get("view");
   const titleProps = {
     isActive: item.url
-      ? location.pathname === item.url ||
+      ? (location.pathname === pathname &&
+          (pathname !== "/manager" || sameWorkspace)) ||
         (item.activeOnChildren === true &&
           location.pathname.startsWith(`${item.url}/`))
       : false,
@@ -410,6 +427,7 @@ export const AppSidebar = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+  const game = useWorkspaceGame();
   const modCount = usePersistedStore((state) => state.localMods.length);
   const downloadCount = usePersistedStore(
     (state) =>
@@ -470,7 +488,7 @@ export const AppSidebar = () => {
     },
   ];
 
-  const allItems = [
+  const deadlockItems = [
     ...getSidebarItems(t, developerMode),
     ...(isPluginsEnabled ? pluginItems : []),
   ].filter(
@@ -478,6 +496,36 @@ export const AppSidebar = () => {
       (item.id !== "maps" || isCustomMapsEnabled) &&
       (!item.feature || enabledFeatures.includes(item.feature)),
   );
+
+  const allItems: SidebarItem[] =
+    game === "deadlock"
+      ? deadlockItems
+      : [
+          {
+            id: "pit-catalog",
+            title: () => <span>{t("pit.catalog")}</span>,
+            tooltipLabel: t("pit.catalog"),
+            url: "/manager?game=" + game,
+            icon: GlobeHemisphereWestIcon,
+            group: "mods",
+          },
+          {
+            id: "pit-library",
+            title: () => <span>{t("pit.library")}</span>,
+            tooltipLabel: t("pit.library"),
+            url: "/manager?game=" + game + "&view=library",
+            icon: PackageIcon,
+            group: "mods",
+          },
+          {
+            id: "settings",
+            title: () => <span>{t("navigation.settings")}</span>,
+            tooltipLabel: t("navigation.settings"),
+            url: "/settings",
+            icon: GearIcon,
+            group: "general",
+          },
+        ];
 
   useEffect(() => {
     const visited = allItems.find((item) => item.url === location.pathname);
@@ -576,7 +624,14 @@ export const AppSidebar = () => {
           <SidebarGroupContent>
             <SidebarMenu>
               <CollapsedSeparator />
-              <SidebarSocials />
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => void openUrl(SITE + "/mod-manager")}
+                  tooltip={t("pit.siteAndUpdates")}>
+                  <GlobeHemisphereWestIcon />
+                  <span>{t("pit.siteAndUpdates")}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <Separator />
               <SidebarCollapse />
             </SidebarMenu>

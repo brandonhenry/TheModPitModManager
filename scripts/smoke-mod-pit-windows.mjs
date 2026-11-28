@@ -94,6 +94,16 @@ try {
     && [...document.querySelectorAll('[role="combobox"]')].some(control => control.textContent === "Power of Ice Gray")`),
     "The Windows install link did not select Power of Ice Gray.",
   );
+  await evaluate(
+    `document.querySelector('[data-sidebar="sidebar"] a[href="/my-mods"]')?.click()`,
+  );
+  await waitFor(
+    () =>
+      evaluate(`location.pathname === "/my-mods"
+      && !!document.querySelector('[data-titlebar="true"]')
+      && !!document.querySelector('[data-sidebar="sidebar"]')`),
+    "My Mods did not open within the existing workspace.",
+  );
   process.stdout.write(
     "Windows installer opened the live catalog and selected the linked Gray edition.\n",
   );

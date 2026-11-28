@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import workshop from "./pit-manager/workshop.webp";
 import { usePersistedStore } from "@/lib/store";
 
 /** Paints the user's background image behind the app, above any theme backdrop. */
@@ -36,20 +37,21 @@ const AppBackground = () => {
     };
   }, [image, includeSidebar, includeTopBar, includeBottomBar]);
 
-  if (!image) return null;
-
   return createPortal(
     <div
       aria-hidden
       style={{
         position: "fixed",
         inset: 0,
-        backgroundImage: `url(${JSON.stringify(image)})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
+        backgroundImage: image
+          ? `url(${JSON.stringify(image)})`
+          : `linear-gradient(180deg, transparent, hsl(var(--background)) 62vh), url(${JSON.stringify(workshop)})`,
+        backgroundSize: image ? "cover" : "100% 65vh, auto 65vh",
+        backgroundPosition: image ? "center" : "right top",
+        backgroundRepeat: "no-repeat",
         pointerEvents: "none",
-        opacity: opacity / 100,
-        filter: blur ? `blur(${blur}px)` : undefined,
+        opacity: image ? opacity / 100 : 0.55,
+        filter: image && blur ? `blur(${blur}px)` : undefined,
         zIndex: 0,
       }}
     />,

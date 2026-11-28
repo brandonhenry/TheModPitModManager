@@ -10,7 +10,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@deadlock-mods/ui/components/tooltip";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useThemeOverride } from "@/components/providers/theme-overrides";
 import useAbout from "@/hooks/use-about";
@@ -23,7 +23,7 @@ import {
 import { CORE_TEAM, githubAvatarUrl } from "@/lib/contributors";
 import { getPluginAssetUrl } from "@/lib/plugins";
 import { cn } from "@/lib/utils";
-import Logo from "./logo";
+import modPitLogo from "@/components/pit-manager/mark.png";
 
 const predefinedThemeIcons = {
   nightshift: getPluginAssetUrl(
@@ -96,7 +96,9 @@ export const BrandingHeader = ({
         />
       );
     }
-    return <Logo className={cn(iconSize, iconTransition)} />;
+    return (
+      <img alt='' src={modPitLogo} className={cn(iconSize, iconTransition)} />
+    );
   };
 
   return (
@@ -118,7 +120,7 @@ export const BrandingHeader = ({
             : "max-h-24 max-w-[12rem] translate-x-0 opacity-100 delay-100",
         )}>
         <span className='font-primary text-xl leading-none tracking-tight'>
-          {brandName ?? "Deadlock Mod Manager"}
+          {brandName ?? t("pit.manager")}
         </span>
         <div className='flex flex-wrap items-baseline gap-x-1'>
           {version &&
@@ -150,19 +152,12 @@ export const BrandingHeader = ({
           <Tooltip>
             <TooltipTrigger asChild>
               <span className='text-muted-foreground text-xs leading-none'>
-                <Trans
-                  components={{
-                    author: (
-                      <button
-                        className='cursor-pointer transition-colors hover:text-foreground hover:underline'
-                        onClick={() => navigate("/contributors")}
-                        type='button'
-                      />
-                    ),
-                  }}
-                  i18nKey='branding.byAuthor'
-                  values={{ author: "Stormix" }}
-                />
+                <button
+                  className='cursor-pointer transition-colors hover:text-foreground hover:underline'
+                  onClick={() => navigate("/contributors")}
+                  type='button'>
+                  {t("pit.upstreamCredit")}
+                </button>
               </span>
             </TooltipTrigger>
             <TooltipContent className='max-w-64 p-3' side='bottom'>

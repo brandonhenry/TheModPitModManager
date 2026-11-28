@@ -80,7 +80,6 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         <BrowserRouter>
           <PitLinkListener />
           <Routes>
-            <Route element={<PitManager />} path='/manager' />
             {import.meta.env.DEV && (
               <Route element={<DebugViewer />} path='/debug/viewer/:modId?' />
             )}
@@ -92,7 +91,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 />
               }>
               <Route element={<Dashboard />} path='/' />
-              <Route element={<Dashboard />} path='/deadlock-tools' />
+              <Route element={<PitManager />} path='/manager' />
               <Route element={<MyMods />} path='/my-mods' />
               <Route element={<GetMods />} path='/mods' />
 
