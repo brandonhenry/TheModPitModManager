@@ -180,8 +180,7 @@
 .pit-danger {
   color: #ffd0c5;
 }
-.pit input,
-.pit select {
+.pit input {
   background: #152022;
   color: var(--pit-text);
   border: 1px solid var(--pit-line);
@@ -300,12 +299,6 @@
 .pit-actions p {
   margin: 0;
 }
-.pit-actions label,
-.pit-profile label {
-  display: grid;
-  gap: 5px;
-  font-size: 13px;
-}
 .pit-library-toolbar {
   margin-bottom: 12px;
 }
@@ -364,4 +357,49 @@
   .pit-button {
     transition: none;
   }
+}
+
+.pit-select-field {
+  display: grid;
+  gap: 5px;
+  min-width: 135px;
+  font-size: 13px;
+}
+
+.pit .pit-select-trigger {
+  min-height: 38px;
+  border-color: var(--pit-line);
+  background: #152022;
+  color: var(--pit-text);
+  box-shadow: none;
+  text-transform: none;
+}
+
+.pit .pit-select-trigger[data-state="open"],
+.pit .pit-select-trigger:focus-visible {
+  border-color: var(--pit-accent);
+}
+
+.pit-select-menu {
+  width: var(--radix-select-trigger-width);
+  min-width: 135px;
+  max-height: min(280px, var(--radix-select-content-available-height));
+  border-color: #3a5350;
+  background: #1b272a;
+  color: #f2f5ef;
+  box-shadow: 0 10px 25px #0b1114bb;
+}
+
+.pit-select-menu .pit-select-item {
+  min-height: 35px;
+  padding-left: 10px;
+}
+
+.pit-select-menu .pit-select-item[data-state="checked"] {
+  color: #a5efcd;
+}
+
+.pit-select-menu .pit-select-item[data-highlighted] {
+  background: #2b423e;
+  color: #e7fff1;
 }

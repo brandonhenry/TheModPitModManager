@@ -1,5 +1,12 @@
 import type { ModDto } from "@deadlock-mods/shared";
 import { Button } from "@deadlock-mods/ui/components/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@deadlock-mods/ui/components/select";
 import { toast } from "@deadlock-mods/ui/components/sonner";
 import {
   Tooltip,
@@ -128,17 +135,20 @@ export const ModModelPreview = ({ mod, localMod, files }: Props) => {
           </div>
           {!busy && file && (
             <div className='flex flex-wrap items-center justify-center gap-3 px-6 pb-6'>
-              <select
-                aria-label={t("modelPreview.chooseFile")}
-                value={file.name}
-                onChange={(event) => setFileName(event.target.value)}
-                className='h-9 min-w-0 max-w-full rounded-md border bg-background px-3 text-sm'>
-                {files.map((item) => (
-                  <option key={item.name} value={item.name}>
-                    {item.name} ({formatSize(item.size)})
-                  </option>
-                ))}
-              </select>
+              <Select value={file.name} onValueChange={setFileName}>
+                <SelectTrigger
+                  aria-label={t("modelPreview.chooseFile")}
+                  className='w-auto max-w-full normal-case'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className='max-w-[min(32rem,90vw)]'>
+                  {files.map((item) => (
+                    <SelectItem key={item.name} value={item.name}>
+                      {item.name} ({formatSize(item.size)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 size='sm'
                 disabled={download.isPending}

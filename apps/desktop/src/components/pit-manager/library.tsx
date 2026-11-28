@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Game, Library, Operation } from "./api";
+import { PitSelect } from "./select";
 
 export function LibraryPanel({
   game,
@@ -84,21 +85,18 @@ export function LibraryPanel({
             <p className='pit-muted'>{t("pit.stockActive")}</p>
           )}
           <div className='pit-profile'>
-            <label>
-              {t("pit.activeProfile")}
-              <select
-                value={library.active}
-                disabled={busy}
-                onChange={(event) =>
-                  run({ type: "select", index: Number(event.target.value) })
-                }>
-                {library.profiles.map((profile, index) => (
-                  <option key={profile.name} value={index}>
-                    {profile.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PitSelect
+              label={t("pit.activeProfile")}
+              value={String(library.active)}
+              options={library.profiles.map((profile, index) => ({
+                value: String(index),
+                label: profile.name,
+              }))}
+              onChange={(value) =>
+                run({ type: "select", index: Number(value) })
+              }
+              disabled={busy}
+            />
             <form
               onSubmit={(event) => {
                 event.preventDefault();

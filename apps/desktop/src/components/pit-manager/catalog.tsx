@@ -10,6 +10,7 @@ import { Link } from "react-router";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Artifact, Game, Listing, Release } from "./api";
 import { fromGameBanana } from "./api";
+import { PitSelect } from "./select";
 
 export function CatalogCards({
   items,
@@ -152,43 +153,27 @@ export function ListingPanel({
           )}
           {item.releases.length > 0 && (
             <>
-              <label>
-                {t("pit.version")}
-                <select
-                  value={release?.id ?? ""}
-                  onChange={(event) => onChoice(event.target.value)}>
-                  {!release && (
-                    <option value='' disabled>
-                      {t("pit.unavailable")}
-                    </option>
-                  )}
-                  {item.releases.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.version}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <PitSelect
+                label={t("pit.version")}
+                value={release?.id ?? ""}
+                options={item.releases.map((entry) => ({
+                  value: entry.id,
+                  label: entry.version,
+                }))}
+                onChange={onChoice}
+                disabled={pending}
+              />
               {release && (
-                <label>
-                  {t("pit.edition")}
-                  <select
-                    value={artifact?.id ?? ""}
-                    onChange={(event) =>
-                      onChoice(release.id, event.target.value)
-                    }>
-                    {!artifact && (
-                      <option value='' disabled>
-                        {t("pit.unavailable")}
-                      </option>
-                    )}
-                    {release.artifacts.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <PitSelect
+                  label={t("pit.edition")}
+                  value={artifact?.id ?? ""}
+                  options={release.artifacts.map((entry) => ({
+                    value: entry.id,
+                    label: entry.label,
+                  }))}
+                  onChange={(value) => onChoice(release.id, value)}
+                  disabled={pending}
+                />
               )}
               {release?.notes && <p className='pit-muted'>{release.notes}</p>}
               {release && artifact && (
