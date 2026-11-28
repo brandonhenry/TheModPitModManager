@@ -253,13 +253,8 @@ function GamePanel({
           onOpenError={setError}
           onBack={() => update({ game: game.id })}
           onChoice={(release, artifact) => {
-            const choice: Record<string, string> = {
-              game: game.id,
-              listing,
-              release,
-            };
-            if (artifact) choice.artifact = artifact;
-            update(choice);
+            const choice = { game: game.id, listing, release };
+            update(artifact ? { ...choice, artifact } : choice);
           }}
           onInstall={(release, artifact) =>
             mutate.mutate({
