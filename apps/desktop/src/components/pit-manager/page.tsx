@@ -1,10 +1,9 @@
-import { Play } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/lib/errors";
 import logger from "@/lib/logger";
 import {
@@ -13,14 +12,13 @@ import {
   getGames,
   getLibrary,
   getListing,
-  install,
-  installDeadlock,
+  installCatalogArtifact,
   operate,
 } from "./api";
 import type { Game, InstallLink, Library, Operation } from "./api";
-import { CatalogCards, ListingPanel } from "./catalog";
+import { ListingPanel } from "./catalog";
+import { browseModsUrl, PIT_SOURCE } from "./game-switcher";
 import { LibraryPanel } from "./library";
-import { DeadlockMigration } from "./migration";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./pit.css";
 
@@ -85,7 +83,7 @@ function GamePanel({
     queryKey: ["pit-catalog", game.id],
     queryFn: () => getCatalog(game.id),
     staleTime: 60000,
-    enabled: inLibrary || !listing,
+    enabled: inLibrary,
     refetchInterval: inLibrary ? 120000 : false,
   });
   const detail = useQuery({
@@ -105,9 +103,7 @@ function GamePanel({
   >({
     mutationFn: (action) =>
       "link" in action
-        ? game.id === "deadlock"
-          ? installDeadlock(action.link)
-          : install(action.link, action.replaceId)
+        ? installCatalogArtifact(action.link, action.replaceId)
         : operate(game.id, action.op),
     onMutate: () => {
       setError("");
@@ -137,12 +133,10 @@ function GamePanel({
         update({ game: game.id, view: "library" });
         return;
       }
-      setStatus(
-        t(action.op.type === "launch" ? "pit.steamRequested" : "pit.saved"),
-      );
+      setStatus(t("pit.saved"));
     },
   });
-  const current = inLibrary ? library : listing ? detail : catalog;
+  const current = inLibrary ? library : detail;
   return (
     <main className='pit pit-main'>
       <div className='pit-heading'>
@@ -156,36 +150,8 @@ function GamePanel({
           </p>
           <h1>{game.name}</h1>
         </div>
-        <div className='pit-heading-actions'>
-          {game.id !== "deadlock" && game.steamAppId && (
-            <>
-              <button
-                className='pit-button'
-                disabled={mutate.isPending}
-                onClick={() =>
-                  mutate.mutate({ op: { type: "launch", modded: false } })
-                }>
-                {t("pit.launchStock")}
-              </button>
-              <button
-                className='pit-button pit-primary'
-                disabled={mutate.isPending}
-                onClick={() =>
-                  mutate.mutate({ op: { type: "launch", modded: true } })
-                }>
-                <Play size={17} />
-                {t(
-                  game.installMode === "managed"
-                    ? "pit.launchModded"
-                    : "pit.launchSteam",
-                )}
-              </button>
-            </>
-          )}
-        </div>
       </div>
 
-      {game.id === "deadlock" && !listing && <DeadlockMigration />}
       {error && (
         <p className='pit-alert pit-failure' role='alert'>
           {error}
@@ -211,7 +177,7 @@ function GamePanel({
           {listing && (
             <button
               className='pit-button'
-              onClick={() => update({ game: game.id })}>
+              onClick={() => navigate(browseModsUrl(game.id))}>
               {t("pit.backCatalog")}
             </button>
           )}
@@ -241,7 +207,14 @@ function GamePanel({
           artifactId={params.get("artifact")}
           pending={mutate.isPending}
           onOpenError={setError}
-          onBack={() => update({ game: game.id })}
+          onBack={() =>
+            navigate(
+              browseModsUrl(
+                game.id,
+                detail.data.item.source === "pit" ? PIT_SOURCE : "gamebanana",
+              ),
+            )
+          }
           onChoice={(release, artifact) => {
             const choice = { game: game.id, listing, release };
             update(artifact ? { ...choice, artifact } : choice);
@@ -258,12 +231,6 @@ function GamePanel({
           }
         />
       )}
-      {!inLibrary && !listing && catalog.data && (
-        <CatalogCards
-          items={catalog.data.items}
-          onSelect={(id) => update({ game: game.id, listing: id })}
-        />
-      )}
     </main>
   );
 }
@@ -278,6 +245,20 @@ export default function PitManager() {
   const games = query.data?.games ?? defaultGames;
   const game =
     games.find((entry) => entry.id === params.get("game")) ?? defaultGames[0];
+  if (
+    !params.has("listing") &&
+    (game.id === "deadlock" || params.get("view") !== "library")
+  ) {
+    return (
+      <Navigate
+        replace
+        to={browseModsUrl(
+          game.id,
+          game.id === "deadlock" ? PIT_SOURCE : undefined,
+        )}
+      />
+    );
+  }
   return (
     <GamePanel key={game.id} game={game} params={params} update={setParams} />
   );

@@ -56,14 +56,8 @@ jobs:
           if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)" }
           $app = Join-Path $path "TheModPitModManager.exe"
           if (!(Test-Path $app)) { throw "App executable missing after install" }
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9226"
-          $process = Start-Process -FilePath $app -PassThru
-          try {
-            node scripts/smoke-mod-pit-windows.mjs
-            if ($LASTEXITCODE -ne 0) { throw "The Windows smoke test failed" }
-          } finally {
-            if (!$process.HasExited) { Stop-Process -Id $process.Id }
-          }
+          powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File scripts/smoke-mod-pit-windows.ps1 -AppPath $app
+          if ($LASTEXITCODE -ne 0) { throw "The Windows smoke test failed" }
       - uses: actions/upload-artifact@v7
         with:
           name: TheModPitModManager-Windows-x64

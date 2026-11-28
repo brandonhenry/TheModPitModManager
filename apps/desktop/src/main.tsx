@@ -48,7 +48,7 @@ if (
   window.location.pathname === "/" &&
   import.meta.env.VITE_DMM_E2E_HARNESS !== "1"
 ) {
-  window.history.replaceState(null, "", "/manager");
+  window.history.replaceState(null, "", "/mods");
 }
 
 const MapsRouteGate = () => {

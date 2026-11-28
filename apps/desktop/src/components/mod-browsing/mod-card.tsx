@@ -1,14 +1,20 @@
 import { analytics } from "@/lib/analytics";
 import { modContentType, type ModEntryPoint } from "@/lib/analytics/schema";
 import type { ModDto } from "@deadlock-mods/shared";
+import { Button } from "@deadlock-mods/ui/components/button";
 import { Badge } from "@deadlock-mods/ui/components/badge";
 import { Card, CardHeader, CardTitle } from "@deadlock-mods/ui/components/card";
-import { CalendarIcon, DownloadIcon, HeartIcon } from "@deadlock-mods/ui/icons";
+import {
+  CalendarIcon,
+  DownloadIcon,
+  HeartIcon,
+  Loader2,
+} from "@deadlock-mods/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import AudioPlayerPreview from "@/components/mod-management/audio-player-preview";
 import { ModUpdateBadge } from "@/components/mod-management/mod-update-badges";
 import { ObsoleteModWarning } from "@/components/mod-management/obsolete-mod-warning";
@@ -45,6 +51,18 @@ interface ModCardProps {
   curatedCollection?: CuratedCollectionNavigationTarget;
   /** Built locally on first add; library actions use the standard mod control. */
   builtIn?: { onAdd: () => Promise<void>; onOpen: () => void };
+  catalogEntry?: {
+    to: string;
+    sourceLabel: string;
+    imageAlt?: string;
+    downloads?: number;
+    download?: {
+      label: string;
+      run: () => void;
+      busy: boolean;
+      disabled: boolean;
+    };
+  };
 }
 
 const cardEntryPoint = (
@@ -67,10 +85,11 @@ const ModCard = memo((props: ModCardProps) => {
     author,
     curatedCollection,
     builtIn,
+    catalogEntry,
   } = props;
   const { t } = useTranslation();
   const localMod = usePersistedStore((state) =>
-    findLocalMod(state.localMods, mod?.remoteId),
+    findLocalMod(state.localMods, catalogEntry ? undefined : mod?.remoteId),
   );
   const hasUpdate = useModHasUpdate(localMod);
   const showModUpdateBadges = usePersistedStore(
@@ -86,22 +105,31 @@ const ModCard = memo((props: ModCardProps) => {
   const queryClient = useQueryClient();
   const { shouldBlur, handleNSFWToggle, nsfwSettings } = useNSFWBlur(mod);
   const hoverPrefetch = useModDetailHoverPrefetch(
-    readOnly || builtIn ? undefined : mod?.remoteId,
+    readOnly || builtIn || catalogEntry ? undefined : mod?.remoteId,
   );
-  const configListingKind = useConfigListing(mod);
+  const configListingKind = useConfigListing(catalogEntry ? undefined : mod);
 
   if (!mod) {
     return <ModCardSkeleton />;
   }
 
   // Source listings and built-in mods have no provider metrics or patch dates.
-  const native = isNativeSourceMod(mod.remoteId) || !!builtIn;
+  const native = isNativeSourceMod(mod.remoteId) || !!builtIn || !!catalogEntry;
+  const downloads = catalogEntry
+    ? catalogEntry.downloads
+    : native
+      ? undefined
+      : mod.downloadCount;
   // Config-only uploads do not contain VPKs a game patch can break.
   const isOutdated =
     !native && isModOutdated(mod) && configListingKind !== "confirmed";
 
   const entryPoint = cardEntryPoint(props, searching);
   const openModDetail = () => {
+    if (catalogEntry) {
+      navigate(catalogEntry.to);
+      return;
+    }
     if (builtIn) {
       builtIn.onOpen();
       return;
@@ -157,7 +185,7 @@ const ModCard = memo((props: ModCardProps) => {
             isNSFW={shouldBlur}
             onToggleVisibility={handleNSFWToggle}>
             <img
-              alt={mod.name}
+              alt={catalogEntry?.imageAlt ?? mod.name}
               className='h-48 w-full object-cover'
               decoding='async'
               height='192'
@@ -175,7 +203,7 @@ const ModCard = memo((props: ModCardProps) => {
             </div>
           </div>
         )}
-        {!readOnly && !builtIn && (
+        {!readOnly && !builtIn && !catalogEntry && (
           <FavoriteButton
             className='absolute top-2 right-2 z-10'
             remoteId={mod.remoteId}
@@ -202,7 +230,16 @@ const ModCard = memo((props: ModCardProps) => {
               <CardTitle
                 className='overflow-clip text-ellipsis text-nowrap leading-tight'
                 title={mod.name}>
-                {mod.name}
+                {catalogEntry && !readOnly ? (
+                  <Link
+                    className='hover:underline'
+                    onClick={(event) => event.stopPropagation()}
+                    to={catalogEntry.to}>
+                    {mod.name}
+                  </Link>
+                ) : (
+                  mod.name
+                )}
               </CardTitle>
               <div className='flex flex-wrap items-center gap-1.5'>
                 {mod.isMap && (
@@ -231,20 +268,24 @@ const ModCard = memo((props: ModCardProps) => {
                     {t("mods.by")} {mod.author}
                   </span>
                 )}
-                <ModSourceIcon
-                  source={mod.source ?? localMod?.source}
-                  local={mod.remoteId.startsWith("local-")}
-                />
+                {catalogEntry ? (
+                  <Badge variant='secondary'>{catalogEntry.sourceLabel}</Badge>
+                ) : (
+                  <ModSourceIcon
+                    source={mod.source ?? localMod?.source}
+                    local={mod.remoteId.startsWith("local-")}
+                  />
+                )}
               </div>
             </div>
 
             <div className='flex flex-row justify-between'>
               <div className='flex flex-col gap-1.5'>
-                {!native && (
+                {downloads !== undefined && (
                   <div className='flex items-center gap-1.5 text-muted-foreground text-xs'>
                     <div className='flex items-center gap-1.5'>
                       <DownloadIcon className='h-3 w-3 flex-shrink-0' />
-                      <span>{mod.downloadCount.toLocaleString()}</span>
+                      <span>{downloads.toLocaleString()}</span>
                     </div>
                     {mod.likes > 0 && (
                       <div className='flex items-center gap-1.5'>
@@ -263,7 +304,27 @@ const ModCard = memo((props: ModCardProps) => {
                   </div>
                 )}
               </div>
-              {!readOnly && (
+              {!readOnly && catalogEntry?.download && (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='icon'
+                  className='size-8 shrink-0'
+                  aria-label={catalogEntry.download.label}
+                  title={catalogEntry.download.label}
+                  disabled={catalogEntry.download.disabled}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    catalogEntry.download?.run();
+                  }}>
+                  {catalogEntry.download.busy ? (
+                    <Loader2 className='size-4 animate-spin' />
+                  ) : (
+                    <DownloadIcon className='size-4' />
+                  )}
+                </Button>
+              )}
+              {!readOnly && !catalogEntry && (
                 <ModButton
                   remoteMod={mod}
                   variant='iconOnly'

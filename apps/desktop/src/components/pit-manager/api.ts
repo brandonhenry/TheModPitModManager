@@ -43,6 +43,7 @@ const listingSchema = z.object({
   homepageUrl: httpsUrl,
   images: z.array(z.object({ url: httpsUrl, alt: z.string() })),
   releases: z.array(releaseSchema),
+  updatedAt: z.string().nullish(),
   stats: z.object({ downloads: z.number().optional() }),
 });
 
@@ -133,6 +134,12 @@ export const install = (link: InstallLink, replaceId?: string) =>
   invoke<Library>("pit_install", { link, replaceId });
 export const installDeadlock = (link: InstallLink) =>
   invoke<void>("pit_deadlock_install", { link });
+
+export const installCatalogArtifact = (
+  link: InstallLink,
+  replaceId?: string,
+): Promise<Library | void> =>
+  link.game === "deadlock" ? installDeadlock(link) : install(link, replaceId);
 
 export function fromGameBanana(listing: Listing) {
   const path = new URL(listing.homepageUrl).pathname;

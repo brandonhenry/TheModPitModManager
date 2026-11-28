@@ -1,5 +1,13 @@
 import { Suspense, useCallback } from "react";
 import { useSearchParams } from "react-router";
+import { PitSourceCatalog } from "@/components/mod-browsing/catalog/pit-source-catalog";
+import {
+  ALL_CATALOG_SOURCES,
+  BrowseGames,
+  PIT_SOURCE,
+  useWorkspaceGame,
+} from "@/components/pit-manager/game-switcher";
+import { DeadlockMigration } from "@/components/pit-manager/migration";
 import { SourceSelector } from "@/components/mod-browsing/source-selector";
 import { NativeSourceCatalog } from "@/components/mod-browsing/catalog/native-source-catalog";
 import { useTranslation } from "react-i18next";
@@ -28,13 +36,19 @@ const GetMods = () => {
   const { t } = useTranslation();
   // In the URL so a source link can open the Store on the source it added.
   const [searchParams, setSearchParams] = useSearchParams();
-  const sourceKey = searchParams.get("source") ?? "gamebanana";
+  const game = useWorkspaceGame();
+  const multiGame = game !== "deadlock";
+  const defaultSource = multiGame ? ALL_CATALOG_SOURCES : "gamebanana";
+  const sourceKey = searchParams.get("source") ?? defaultSource;
+  const pitCatalog = multiGame || sourceKey === PIT_SOURCE;
   const setSourceKey = useCallback(
-    (key: string) =>
-      setSearchParams(key === "gamebanana" ? {} : { source: key }, {
-        replace: true,
-      }),
-    [setSearchParams],
+    (key: string) => {
+      const query = new URLSearchParams(searchParams);
+      if (key === defaultSource) query.delete("source");
+      else query.set("source", key);
+      setSearchParams(query, { replace: true });
+    },
+    [defaultSource, searchParams, setSearchParams],
   );
   const isCustomMapsEnabled = useExperimentalFeature("custom-maps");
   const storedContentType = usePersistedStore(
@@ -68,15 +82,25 @@ const GetMods = () => {
           title={t("navigation.getMods")}
         />
         <div className='-mb-px flex items-center gap-3'>
-          <ContentTypeTabs
-            onChange={handleContentTypeChange}
-            showMaps={isCustomMapsEnabled}
-            value={contentType}
+          {!pitCatalog && (
+            <ContentTypeTabs
+              onChange={handleContentTypeChange}
+              showMaps={isCustomMapsEnabled}
+              value={contentType}
+            />
+          )}
+          <SourceSelector
+            multiGame={multiGame}
+            onChange={setSourceKey}
+            value={sourceKey}
           />
-          <SourceSelector onChange={setSourceKey} value={sourceKey} />
         </div>
       </div>
-      {sourceKey !== "gamebanana" ? (
+      <BrowseGames />
+      {!multiGame && <DeadlockMigration />}
+      {pitCatalog ? (
+        <PitSourceCatalog key={game} game={game} source={sourceKey} />
+      ) : sourceKey !== "gamebanana" ? (
         <NativeSourceCatalog sourceKey={sourceKey} contentType={contentType} />
       ) : contentType === "collection" ? (
         <Suspense fallback={<CollectionGridSkeleton />}>

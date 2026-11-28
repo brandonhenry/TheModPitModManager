@@ -21,6 +21,7 @@ import { STALE_TIME_POLL } from "@/lib/query-constants";
 import { usePersistedStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import {
+  GameLaunchControls,
   GameSwitcher,
   useWorkspaceGame,
 } from "@/components/pit-manager/game-switcher";
@@ -100,6 +101,7 @@ export const Toolbar = () => {
         className='flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-3'
         data-tauri-drag-region>
         <div className='ml-auto flex items-center gap-1.5'>
+          {!deadlock && <GameLaunchControls />}
           {deadlock && !isRunning && (
             <Button
               className='relative h-7 gap-1.5 overflow-hidden px-2.5 text-xs'

@@ -80,7 +80,7 @@ const App = ({ runtime, storage }: AppProps) => {
   const integrations = runtime.integrations;
   const { showOnboarding } = useOnboarding();
   const location = useLocation();
-  const browsingCatalog = location.pathname === "/manager";
+  const browsingCatalog = ["/manager", "/mods"].includes(location.pathname);
   useLanguageListener();
   useCrosshairConfigReconciliation();
   useGameinfoAutoReset();

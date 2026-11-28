@@ -10,6 +10,10 @@ import { Plus } from "@deadlock-mods/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { HintAnchor } from "@/components/feature-hints/hint-anchor";
+import {
+  ALL_CATALOG_SOURCES,
+  PIT_SOURCE,
+} from "@/components/pit-manager/game-switcher";
 import { GameBananaLogo } from "@/components/shared/gamebanana-logo";
 import { ModSourceGlyph } from "@/components/shared/mod-source-glyph";
 import { useNativeSources } from "@/lib/mod-sources";
@@ -20,12 +24,14 @@ interface SourceSelectorProps {
   value: string;
   onChange: (sourceKey: string) => void;
   className?: string;
+  multiGame?: boolean;
 }
 
 export const SourceSelector = ({
   value,
   onChange,
   className,
+  multiGame = false,
 }: SourceSelectorProps) => {
   const { t } = useTranslation();
   const sources = useNativeSources();
@@ -52,7 +58,12 @@ export const SourceSelector = ({
             openSources();
             return;
           }
-          if (sourceKey !== "gamebanana") markFeatureUsed("custom-mod-sources");
+          if (
+            sourceKey !== "gamebanana" &&
+            sourceKey !== PIT_SOURCE &&
+            sourceKey !== ALL_CATALOG_SOURCES
+          )
+            markFeatureUsed("custom-mod-sources");
           onChange(sourceKey);
         }}>
         <HintAnchor
@@ -74,27 +85,38 @@ export const SourceSelector = ({
           </SelectTrigger>
         </HintAnchor>
         <SelectContent align='end'>
+          {multiGame && (
+            <SelectItem value={ALL_CATALOG_SOURCES}>
+              {t("pit.allSources")}
+            </SelectItem>
+          )}
           <SelectItem value='gamebanana'>
             <span className='flex items-center gap-2'>
               <GameBananaLogo />
               GameBanana
             </span>
           </SelectItem>
-          {choices.map((source) => (
-            <SelectItem key={source.key} value={source.key}>
-              <span className='flex items-center gap-2'>
-                <ModSourceGlyph iconUrl={source.descriptor.iconUrl} />
-                {source.descriptor.name}
-              </span>
-            </SelectItem>
-          ))}
-          <SelectSeparator />
-          <SelectItem value='add-source'>
-            <span className='flex items-center gap-2'>
-              <Plus className='size-4 shrink-0' />
-              {t("modSources.add")}
-            </span>
-          </SelectItem>
+          <SelectItem value={PIT_SOURCE}>{t("pit.brand")}</SelectItem>
+          {!multiGame &&
+            choices.map((source) => (
+              <SelectItem key={source.key} value={source.key}>
+                <span className='flex items-center gap-2'>
+                  <ModSourceGlyph iconUrl={source.descriptor.iconUrl} />
+                  {source.descriptor.name}
+                </span>
+              </SelectItem>
+            ))}
+          {!multiGame && (
+            <>
+              <SelectSeparator />
+              <SelectItem value='add-source'>
+                <span className='flex items-center gap-2'>
+                  <Plus className='size-4 shrink-0' />
+                  {t("modSources.add")}
+                </span>
+              </SelectItem>
+            </>
+          )}
         </SelectContent>
       </Select>
     </>

@@ -51,7 +51,10 @@ import { isDownloadInProgress } from "@/lib/download/status";
 import type { FeatureHintId } from "@/lib/feature-hints";
 import { usePersistedStore } from "@/lib/store";
 import type { ExternalPluginSummary } from "@/types/generated/ExternalPluginSummary";
-import { useWorkspaceGame } from "@/components/pit-manager/game-switcher";
+import {
+  browseModsUrl,
+  useWorkspaceGame,
+} from "@/components/pit-manager/game-switcher";
 import { SITE } from "@/components/pit-manager/api";
 import { BrandingHeader } from "./branding";
 import { SidebarCollapse } from "./sidebar-collapse";
@@ -153,18 +156,11 @@ const getSidebarItems = (
       group: "mods",
     },
     {
-      id: "pit-catalog",
+      id: "get-mods",
       title: () => <span>{t("pit.catalog")}</span>,
       tooltipLabel: t("pit.catalog"),
-      url: "/manager",
-      icon: GlobeHemisphereWestIcon,
-      group: "mods",
-    },
-    {
-      id: "get-mods",
-      title: () => <span>{t("navigation.getMods")}</span>,
-      tooltipLabel: t("navigation.getMods"),
       url: "/mods",
+      activeOnChildren: true,
       icon: MagnifyingGlassIcon,
       group: "mods",
     },
@@ -369,12 +365,18 @@ const SidebarItemComponent = ({
     (current.get("game") ?? "deadlock") ===
       (target.get("game") ?? "deadlock") &&
     current.get("view") === target.get("view");
+  const onCatalogDetail =
+    (item.id === "pit-catalog" || item.id === "get-mods") &&
+    location.pathname === "/manager" &&
+    !current.has("view") &&
+    sameWorkspace;
   const titleProps = {
     isActive: item.url
       ? (location.pathname === pathname &&
-          (pathname !== "/manager" || sameWorkspace)) ||
+          (!["/manager", "/mods"].includes(pathname) || sameWorkspace)) ||
         (item.activeOnChildren === true &&
-          location.pathname.startsWith(`${item.url}/`))
+          location.pathname.startsWith(`${item.url}/`)) ||
+        onCatalogDetail
       : false,
     count: item.id === "my-mods" ? modCount : undefined,
     downloads: item.id === "downloads" ? downloadCount : undefined,
@@ -505,8 +507,8 @@ export const AppSidebar = () => {
             id: "pit-catalog",
             title: () => <span>{t("pit.catalog")}</span>,
             tooltipLabel: t("pit.catalog"),
-            url: "/manager?game=" + game,
-            icon: GlobeHemisphereWestIcon,
+            url: browseModsUrl(game),
+            icon: MagnifyingGlassIcon,
             group: "mods",
           },
           {

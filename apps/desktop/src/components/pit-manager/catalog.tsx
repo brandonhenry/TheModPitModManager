@@ -1,9 +1,4 @@
-import {
-  ArrowDown,
-  ArrowSquareOut,
-  ImageSquare,
-  MagnifyingGlass,
-} from "@phosphor-icons/react";
+import { ArrowDown, ArrowSquareOut } from "@phosphor-icons/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -11,75 +6,6 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Artifact, Game, Listing, Release } from "./api";
 import { fromGameBanana } from "./api";
 import { PitSelect } from "./select";
-
-export function CatalogCards({
-  items,
-  onSelect,
-}: {
-  items: Listing[];
-  onSelect: (id: string) => void;
-}) {
-  const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const term = search.trim().toLowerCase();
-  const matches = items.filter((item) =>
-    `${item.title} ${item.author} ${item.description}`
-      .toLowerCase()
-      .includes(term),
-  );
-  const [page, setPage] = useState(1);
-  return (
-    <>
-      <label className='pit-search'>
-        <MagnifyingGlass size={19} />
-        <input
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-          placeholder={t("pit.search")}
-          aria-label={t("pit.search")}
-        />
-      </label>
-      {matches.length === 0 && (
-        <p className='pit-muted'>{t("pit.noResults")}</p>
-      )}
-      <div className='pit-grid'>
-        {matches.slice(0, page * 30).map((item) => (
-          <button
-            className='pit-card'
-            key={item.id}
-            onClick={() => onSelect(item.id)}>
-            <div className='pit-card-image'>
-              {item.images[0] ? (
-                <img
-                  loading='lazy'
-                  src={item.images[0].url}
-                  alt={item.images[0].alt}
-                />
-              ) : (
-                <ImageSquare size={26} />
-              )}
-            </div>
-            <div className='pit-card-copy'>
-              <small>
-                {item.source === "pit" ? t("pit.brand") : "GameBanana"}
-              </small>
-              <strong>{item.title}</strong>
-              <span>{item.author}</span>
-            </div>
-          </button>
-        ))}
-      </div>
-      {matches.length > page * 30 && (
-        <button className='pit-button' onClick={() => setPage(page + 1)}>
-          {t("pit.showMore")}
-        </button>
-      )}
-    </>
-  );
-}
 
 export function ListingPanel({
   game,
