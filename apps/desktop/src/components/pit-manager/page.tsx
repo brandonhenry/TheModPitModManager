@@ -25,6 +25,7 @@ import {
 import type { Game, InstallLink, Library, Operation } from "./api";
 import { CatalogCards, ListingPanel } from "./catalog";
 import { LibraryPanel } from "./library";
+import { DeadlockMigration } from "./migration";
 // oxlint-disable-next-line import/no-unassigned-import
 import "./pit.css";
 
@@ -89,7 +90,8 @@ function GamePanel({
     queryKey: ["pit-catalog", game.id],
     queryFn: () => getCatalog(game.id),
     staleTime: 60000,
-    enabled: !inLibrary && !listing,
+    enabled: inLibrary || !listing,
+    refetchInterval: inLibrary ? 120000 : false,
   });
   const detail = useQuery({
     queryKey: ["pit-listing", game.id, listing],
@@ -104,13 +106,13 @@ function GamePanel({
   const mutate = useMutation<
     Library | void,
     Error,
-    { op: Operation } | { link: InstallLink }
+    { op: Operation } | { link: InstallLink; replaceId?: string }
   >({
-    mutationFn: (action: { op: Operation } | { link: InstallLink }) =>
+    mutationFn: (action) =>
       "link" in action
         ? game.id === "deadlock"
           ? installDeadlock(action.link)
-          : install(action.link)
+          : install(action.link, action.replaceId)
         : operate(game.id, action.op),
     onMutate: () => {
       setError("");
@@ -124,7 +126,15 @@ function GamePanel({
           navigate("/deadlock-tools");
           return;
         }
-        const item = result?.mods.at(-1);
+        if (action.replaceId) {
+          setStatus(t("pit.libraryChanged"));
+          return;
+        }
+        const item = result?.mods.find(
+          (mod) =>
+            mod.listing === action.link.listing &&
+            mod.artifact === action.link.artifact,
+        );
         const active = result?.profiles[result.active];
         const enabled =
           item && active?.enabled.includes(item.id) && result?.deployed;
@@ -202,6 +212,7 @@ function GamePanel({
           </button>
         )}
       </nav>
+      {game.id === "deadlock" && !listing && <DeadlockMigration />}
       {error && (
         <p className='pit-alert pit-failure' role='alert'>
           {error}
@@ -237,6 +248,12 @@ function GamePanel({
         <LibraryPanel
           game={game}
           library={library.data}
+          listings={catalog.data?.items ?? []}
+          checkingUpdates={catalog.isFetching}
+          checkUpdates={() => void catalog.refetch()}
+          installRelease={(link, replaceId) =>
+            mutate.mutate({ link, replaceId })
+          }
           busy={mutate.isPending}
           run={(op) => mutate.mutate({ op })}
           onError={setError}

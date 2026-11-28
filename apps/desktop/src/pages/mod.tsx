@@ -18,6 +18,8 @@ import {
   Warning,
 } from "@phosphor-icons/react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { ProviderError } from "@deadlock-mods/common/client-errors";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
@@ -79,9 +81,16 @@ import { usePersistedStore } from "@/lib/store";
 import { findLocalMod } from "@/lib/store/selectors";
 import { useCheckUpdates, useModHasUpdate } from "@/hooks/use-check-updates";
 import { isModOutdated, isModStale } from "@/lib/utils";
-import { ModStatus } from "@/types/mods";
+import { ModStatus, type ModUpdateCandidate } from "@/types/mods";
+import type { NativeSourceProvenance } from "@/types/generated/NativeSourceProvenance";
 import { NetworkDiagnosticsButton } from "@/components/shared/network-diagnostics-dialog";
-import { isNativeSourceMod, useNativeSourceContext } from "@/lib/mod-sources";
+import {
+  isNativeSourceMod,
+  nativeModDownloads,
+  resolveNativeSourceLink,
+  toNativeModDto,
+  useNativeSourceContext,
+} from "@/lib/mod-sources";
 import { parseSubmissionSlug } from "@/lib/mods/submission-ref";
 
 const Mod = () => {
@@ -204,6 +213,61 @@ const Mod = () => {
   const { uninstall } = useUninstall();
 
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [editionChange, setEditionChange] = useState(false);
+  const [reinstallCandidate, setReinstallCandidate] =
+    useState<ModUpdateCandidate | null>(null);
+  const reinstallNative = useMutation({
+    mutationFn: async (
+      source: NativeSourceProvenance,
+    ): Promise<ModUpdateCandidate> => {
+      const target = await resolveNativeSourceLink({
+        descriptorUrl: source.descriptorUrl,
+        sourceId: source.sourceId,
+        listingId: source.listingId,
+        releaseId: source.releaseId,
+        artifactId: null,
+      });
+      if (
+        target.status !== "ready" ||
+        target.record.listing.release?.contentRevision !==
+          source.contentRevision
+      ) {
+        throw new ProviderError(t("pit.reinstallUnavailable"));
+      }
+      const { listing, source: registry, remoteId } = target.record;
+      const downloads = nativeModDownloads(registry, listing);
+      if (!downloads.length)
+        throw new ProviderError(t("pit.reinstallUnavailable"));
+      return {
+        mod: toNativeModDto(registry, listing, remoteId),
+        downloads,
+        nativeInstallation: listing.release?.installation,
+      };
+    },
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: (candidate) => {
+      setReinstallCandidate(candidate);
+      setUpdateDialogOpen(true);
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const changeEdition = () => {
+    setEditionChange(true);
+    setUpdateDialogOpen(true);
+  };
+
+  const closeUpdateDialog = (open: boolean) => {
+    setUpdateDialogOpen(open);
+    if (!open) {
+      setEditionChange(false);
+      setReinstallCandidate(null);
+    }
+  };
+
+  const installation = nativeContext.data?.listing.release?.installation;
+  const canChangeEdition =
+    installation?.mode === "components" && installation.choiceGroups.length > 0;
 
   const downloadableFileCount = mod?.downloadable ? availableFiles.length : 0;
   const installedVpks = isInstalled ? localMod?.installedVpks : undefined;
@@ -241,10 +305,11 @@ const Mod = () => {
     [updatableMods, mod?.remoteId],
   );
 
-  const effectiveUpdateData = useMemo(
-    () => (currentModUpdate.length > 0 ? currentModUpdate : forceUpdateData),
-    [currentModUpdate, forceUpdateData],
-  );
+  const effectiveUpdateData = useMemo(() => {
+    if (reinstallCandidate) return [reinstallCandidate];
+    if (editionChange) return forceUpdateData;
+    return currentModUpdate.length > 0 ? currentModUpdate : forceUpdateData;
+  }, [currentModUpdate, editionChange, forceUpdateData, reinstallCandidate]);
 
   const deleteMod = async () => {
     if (!localMod) {
@@ -488,6 +553,7 @@ const Mod = () => {
                       </UpdateButton>
                     )}
                     {isInstalled &&
+                      !isNativeMod &&
                       !hasUpdate &&
                       nativeDownloadsAllowed &&
                       availableFiles?.length > 0 && (
@@ -498,6 +564,25 @@ const Mod = () => {
                           variant='outline'>
                           {t("modDetail.forceUpdate")}
                         </UpdateButton>
+                      )}
+                    {localMod?.source && nativeDownloadsAllowed && (
+                      <Button
+                        disabled={reinstallNative.isPending}
+                        isLoading={reinstallNative.isPending}
+                        onClick={() => {
+                          if (localMod.source)
+                            reinstallNative.mutate(localMod.source);
+                        }}
+                        variant='outline'>
+                        {t("pit.reinstallMod")}
+                      </Button>
+                    )}
+                    {localMod?.source &&
+                      nativeDownloadsAllowed &&
+                      canChangeEdition && (
+                        <Button onClick={changeEdition} variant='outline'>
+                          {t("pit.changeEdition")}
+                        </Button>
                       )}
                     {localMod && !isLocalMod(localMod) && !isNativeMod && (
                       <ReinstallModButton mod={localMod} variant='default' />
@@ -699,8 +784,15 @@ const Mod = () => {
 
         <BatchUpdateDialog
           isSingleMod={true}
-          onOpenChange={setUpdateDialogOpen}
+          onOpenChange={closeUpdateDialog}
           open={updateDialogOpen}
+          operation={
+            reinstallCandidate
+              ? "reinstall"
+              : editionChange
+                ? "edition"
+                : "update"
+          }
           updates={effectiveUpdateData}
         />
         {modOptions.showButton && localMod && (

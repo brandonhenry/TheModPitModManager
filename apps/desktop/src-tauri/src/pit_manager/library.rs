@@ -17,19 +17,25 @@ pub(super) enum Kind {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Mod {
+pub struct Mod {
   pub id: String,
   pub title: String,
   pub version: String,
   pub kind: Kind,
   pub(crate) listing: Option<String>,
   pub(crate) artifact: Option<String>,
+  pub(crate) release: Option<String>,
+  pub(crate) sha256: Option<String>,
+  pub(crate) executable_sha256: Option<String>,
+  pub(crate) original_name: Option<String>,
+  #[serde(default)]
+  pub(crate) targets: BTreeSet<String>,
   pub(crate) mounts: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Profile {
+pub struct Profile {
   pub name: String,
   pub enabled: BTreeSet<String>,
 }
@@ -128,14 +134,106 @@ fn recover(base: &Path, state: &Library) -> Result<()> {
   Ok(())
 }
 
-pub(super) fn load(base: &Path) -> Result<Library> {
-  let state: Library = load_json(&base.join("library.json"))?.unwrap_or_default();
+pub(super) fn load(game: &Game, base: &Path) -> Result<Library> {
+  let mut state: Library = load_json(&base.join("library.json"))?.unwrap_or_default();
   recover(base, &state)?;
+  for item in &mut state.mods {
+    if item.targets.is_empty() && item.kind == Kind::Files {
+      item.targets = targets(game, &item.mounts, &package_dir(base, &item.id)).unwrap_or_default();
+    }
+  }
   Ok(state)
 }
 
 pub(super) fn package_dir(base: &Path, id: &str) -> PathBuf {
   base.join("packages").join(id)
+}
+
+pub(super) fn archive_path(base: &Path, id: &str) -> PathBuf {
+  base.join("archives").join(id)
+}
+
+pub(super) fn targets(game: &Game, mounts: &[PathBuf], source: &Path) -> Result<BTreeSet<String>> {
+  match game {
+    Game::Dota => Ok(
+      mounts
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| name.to_string_lossy().to_lowercase())
+        .collect(),
+    ),
+    Game::Tekken => fs::read_dir(source)?
+      .map(|entry| {
+        let entry = entry?;
+        let path = entry.path();
+        let name = path
+          .file_stem()
+          .ok_or_else(|| invalid("The asset pack has an unnamed file."))?;
+        Ok(name.to_string_lossy().to_lowercase())
+      })
+      .collect(),
+    Game::Manual(_) => Ok(BTreeSet::new()),
+  }
+}
+
+pub(super) fn conflicts<'a>(state: &'a Library, item: &Mod) -> Vec<&'a Mod> {
+  let enabled = &state.profiles[state.active].enabled;
+  state
+    .mods
+    .iter()
+    .filter(|other| {
+      other.id != item.id
+        && enabled.contains(&other.id)
+        && other.kind == Kind::Files
+        && (item.listing.is_some() && item.listing == other.listing
+          || !item.targets.is_disjoint(&other.targets))
+    })
+    .collect()
+}
+
+pub(super) fn set_enabled(
+  state: &mut Library,
+  id: &str,
+  enabled: bool,
+  replace: Option<BTreeSet<String>>,
+) -> Result<()> {
+  let item = state
+    .mods
+    .iter()
+    .find(|item| item.id == id && item.kind == Kind::Files)
+    .ok_or_else(|| invalid("Mod unavailable."))?;
+  if enabled {
+    if state.root.is_none() {
+      return Err(invalid("Choose the game folder before enabling a mod."));
+    }
+    let collisions: BTreeSet<_> = conflicts(state, item)
+      .iter()
+      .map(|other| other.id.clone())
+      .collect();
+    if collisions != replace.unwrap_or_default() {
+      return Err(invalid(
+        "The enabled conflicts changed. Refresh your library before swapping.",
+      ));
+    }
+    let items = &mut state.profiles[state.active].enabled;
+    items.retain(|other| !collisions.contains(other));
+    items.insert(id.to_owned());
+    state.deployed = true;
+  } else {
+    state.profiles[state.active].enabled.remove(id);
+  }
+  Ok(())
+}
+
+pub(super) fn cleanup(base: &Path, id: &str) {
+  if let Err(error) = fs::remove_dir_all(package_dir(base, id)) {
+    log::warn!("Could not clean removed Mod Pit package: {error}");
+  }
+  if let Err(error) = fs::remove_file(archive_path(base, id))
+    && error.kind() != io::ErrorKind::NotFound
+  {
+    log::warn!("Could not clean cached Mod Pit archive: {error}");
+  }
 }
 
 fn add_mount(
@@ -164,11 +262,19 @@ fn mounted(
     return Ok(mounts);
   };
   let enabled = &state.profiles[state.active].enabled;
+  let mut target_names = BTreeSet::new();
   for item in state
     .mods
     .iter()
     .filter(|item| item.kind == Kind::Files && enabled.contains(&item.id))
   {
+    for key in &item.targets {
+      if !target_names.insert(key) {
+        return Err(invalid(format!(
+          "Two enabled mods replace {key}. Choose which one to keep enabled."
+        )));
+      }
+    }
     let source = package_dir(base, &item.id);
     match game {
       Game::Dota => {

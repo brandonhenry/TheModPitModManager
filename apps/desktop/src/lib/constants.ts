@@ -1,4 +1,4 @@
-export const APP_NAME = "The Mod Pit Mod Manager";
+export const APP_NAME = "The Mod Pit";
 export const GITHUB_REPO =
   "https://github.com/brandonhenry/TheModPitModManager";
 export const REDDIT_URL = "https://www.reddit.com/r/DeadlockModManager/";

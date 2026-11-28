@@ -1,4 +1,5 @@
 mod library;
+pub(crate) mod migration;
 mod packages;
 #[cfg(test)]
 mod tests;
@@ -24,7 +25,6 @@ type Result<T> = std::result::Result<T, Failure>;
 
 const SITE: &str = "https://themodpit.com";
 const EVENT: &str = "mod-pit-install-requested";
-const PRACTICE_HASH: &str = "931c1a5964dbed1b93e2c1418f8b6c294219f9af819d229a149700e3e2fe0e24";
 static LINKS: Mutex<Vec<InstallLink>> = Mutex::new(Vec::new());
 static LIBRARY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -313,6 +313,7 @@ fn add_package(
   mut item: Mod,
   input: &Path,
   filename: &str,
+  replace_id: Option<&str>,
 ) -> Result<Library> {
   let parent = base.join("packages");
   fs::create_dir_all(&parent)?;
@@ -326,28 +327,72 @@ fn add_package(
     .to_string_lossy()
     .into_owned();
   item.mounts = packages::stage(game, item.kind, input, filename, staging.path())?;
+  if item.kind == Kind::Files {
+    item.targets = library::targets(game, &item.mounts, staging.path())?;
+  }
+  if item.kind == Kind::Companion {
+    item.executable_sha256 = Some(packages::hash(&staging.path().join(packages::COMPANION))?);
+  }
+
   let mut next = old.clone();
-  let active = &mut next.profiles[next.active].enabled;
-  if let Some(listing) = &item.listing {
-    for entry in &next.mods {
-      if entry.listing.as_ref() == Some(listing) {
-        active.remove(&entry.id);
+  if let Some(replace_id) = replace_id {
+    let replaced = next
+      .mods
+      .iter_mut()
+      .find(|entry| {
+        entry.id == replace_id
+          && entry.kind == item.kind
+          && entry.listing == item.listing
+          && entry.artifact == item.artifact
+      })
+      .ok_or_else(|| invalid("The library entry changed. Refresh and try again."))?;
+    for profile in &mut next.profiles {
+      if profile.enabled.remove(replace_id) {
+        profile.enabled.insert(item.id.clone());
       }
     }
+    *replaced = item.clone();
+  } else {
+    if next.root.is_some()
+      && item.kind == Kind::Files
+      && library::conflicts(&next, &item).is_empty()
+    {
+      next.profiles[next.active].enabled.insert(item.id.clone());
+    }
+    next.mods.push(item.clone());
   }
-  if next.root.is_some() && item.kind == Kind::Files {
-    active.insert(item.id.clone());
-  }
-  next.mods.push(item);
+  let archive = library::archive_path(base, &item.id);
+  let saved_archive = if item.kind == Kind::Files && item.listing.is_none() {
+    let parent = archive
+      .parent()
+      .ok_or_else(|| invalid("Missing archive directory."))?;
+    fs::create_dir_all(parent)?;
+    let mut file = NamedTempFile::new_in(parent)?;
+    std::io::copy(&mut fs::File::open(input)?, &mut file)?;
+    file
+      .persist_noclobber(&archive)
+      .map_err(|error| error.error)?;
+    true
+  } else {
+    false
+  };
   let staged = staging.keep();
   let result = library::save(game, base, old, next);
   if result.is_err() && !base.join("pending.json").exists() {
     let _ = fs::remove_dir_all(staged);
+    if saved_archive {
+      let _ = fs::remove_file(archive);
+    }
+  }
+  if result.is_ok()
+    && let Some(previous) = replace_id
+  {
+    library::cleanup(base, previous);
   }
   result
 }
 
-async fn install(app: AppHandle, link: InstallLink) -> Result<Library> {
+async fn install(app: AppHandle, link: InstallLink, replace_id: Option<String>) -> Result<Library> {
   link.validate()?;
   let game = Game::parse(link.game.clone())?;
   let base = base(&app, &game)?;
@@ -379,11 +424,7 @@ async fn install(app: AppHandle, link: InstallLink) -> Result<Library> {
     .ok_or_else(|| invalid("The requested edition is unavailable."))?;
   let kind = match (&game, artifact.install_kind.as_str()) {
     (Game::Dota, "dota-workshop") => Kind::Files,
-    (Game::Tekken, "tekken-companion")
-      if link.listing == "tekken-trainer" && artifact.sha256 == PRACTICE_HASH =>
-    {
-      Kind::Companion
-    }
+    (Game::Tekken, "tekken-companion") if link.listing == "tekken-trainer" => Kind::Companion,
     (Game::Tekken, "tekken-assets") => Kind::Files,
     _ => return Err(invalid("The release uses an unsupported install type.")),
   };
@@ -393,7 +434,7 @@ async fn install(app: AppHandle, link: InstallLink) -> Result<Library> {
   let mut file = NamedTempFile::new()?;
   download(&client, &artifact, &mut file).await?;
   let _lock = LIBRARY.lock().await;
-  let old = library::load(&base)?;
+  let old = library::load(&game, &base)?;
   let mut old_with_root = old.clone();
   if old_with_root.root.is_none() {
     old_with_root.root = game.locate().ok();
@@ -405,8 +446,22 @@ async fn install(app: AppHandle, link: InstallLink) -> Result<Library> {
     kind,
     listing: Some(link.listing),
     artifact: Some(link.artifact),
+    release: Some(link.release),
+    sha256: Some(artifact.sha256),
+    executable_sha256: None,
+    original_name: None,
+    targets: BTreeSet::new(),
     mounts: vec![],
   };
+  let replace_id = replace_id.as_deref().or_else(|| {
+    old
+      .mods
+      .iter()
+      .find(|entry| {
+        entry.kind == item.kind && entry.listing == item.listing && entry.artifact == item.artifact
+      })
+      .map(|entry| entry.id.as_str())
+  });
   add_package(
     &game,
     &base,
@@ -414,6 +469,7 @@ async fn install(app: AppHandle, link: InstallLink) -> Result<Library> {
     item,
     file.path(),
     "release.zip",
+    replace_id,
   )
 }
 
@@ -421,8 +477,11 @@ async fn install(app: AppHandle, link: InstallLink) -> Result<Library> {
 pub(crate) async fn pit_install(
   app: AppHandle,
   link: InstallLink,
+  replace_id: Option<String>,
 ) -> std::result::Result<Library, String> {
-  install(app, link).await.map_err(|error| error.to_string())
+  install(app, link, replace_id)
+    .await
+    .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -433,7 +492,7 @@ pub(crate) async fn pit_library(
   let _lock = LIBRARY.lock().await;
   let read = || -> Result<Library> {
     let game = Game::parse(game)?;
-    library::load(&base(&app, &game)?)
+    library::load(&game, &base(&app, &game)?)
   };
   read().map_err(|error| error.to_string())
 }
@@ -441,20 +500,43 @@ pub(crate) async fn pit_library(
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Operation {
-  Root { path: Option<PathBuf> },
-  Import { path: PathBuf },
-  Profile { name: String },
-  Select { index: usize },
-  Enable { id: String, enabled: bool },
-  Remove { id: String },
-  Launch { modded: bool },
-  RunCompanion { id: String },
-  Reveal { id: String },
+  Root {
+    path: Option<PathBuf>,
+  },
+  Import {
+    path: PathBuf,
+  },
+  Profile {
+    name: String,
+  },
+  Select {
+    index: usize,
+  },
+  Enable {
+    id: String,
+    enabled: bool,
+    replace: Option<BTreeSet<String>>,
+  },
+  Reinstall {
+    id: String,
+  },
+  Remove {
+    id: String,
+  },
+  Launch {
+    modded: bool,
+  },
+  RunCompanion {
+    id: String,
+  },
+  Reveal {
+    id: String,
+  },
 }
 
 fn revive(game: &Game, app: &AppHandle, operation: Operation) -> Result<Library> {
   let base = base(app, game)?;
-  let old = library::load(&base)?;
+  let old = library::load(game, &base)?;
   let mut next = old.clone();
 
   match operation {
@@ -494,9 +576,14 @@ fn revive(game: &Game, app: &AppHandle, operation: Operation) -> Result<Library>
         kind,
         listing: None,
         artifact: None,
+        release: None,
+        sha256: None,
+        executable_sha256: None,
+        original_name: Some(filename.into()),
+        targets: BTreeSet::new(),
         mounts: vec![],
       };
-      return add_package(game, &base, &next, item, &path, filename);
+      return add_package(game, &base, &next, item, &path, filename, None);
     }
     Operation::Profile { name } => {
       let name = name.trim();
@@ -524,31 +611,12 @@ fn revive(game: &Game, app: &AppHandle, operation: Operation) -> Result<Library>
       }
       next.active = index;
     }
-    Operation::Enable { id, enabled } => {
-      let item = old
-        .mods
-        .iter()
-        .find(|item| item.id == id && item.kind == Kind::Files)
-        .ok_or_else(|| invalid("Mod unavailable."))?;
-      let items = &mut next.profiles[next.active].enabled;
-      if enabled {
-        if next.root.is_none() {
-          return Err(invalid("Choose the game folder before enabling a mod."));
-        }
-        if let Some(listing) = &item.listing {
-          for other in old
-            .mods
-            .iter()
-            .filter(|other| other.listing.as_ref() == Some(listing))
-          {
-            items.remove(&other.id);
-          }
-        }
-        items.insert(id);
-        next.deployed = true;
-      } else {
-        items.remove(&id);
-      }
+    Operation::Enable {
+      id,
+      enabled,
+      replace,
+    } => {
+      library::set_enabled(&mut next, &id, enabled, replace)?;
     }
     Operation::Remove { id } => {
       if !valid_id(&id) || !old.mods.iter().any(|item| item.id == id) {
@@ -559,10 +627,30 @@ fn revive(game: &Game, app: &AppHandle, operation: Operation) -> Result<Library>
       }
       next.mods.retain(|item| item.id != id);
       let result = library::save(game, &base, &old, next)?;
-      if let Err(error) = fs::remove_dir_all(library::package_dir(&base, &id)) {
-        log::warn!("Could not clean removed Mod Pit package: {error}");
-      }
+      library::cleanup(&base, &id);
       return Ok(result);
+    }
+    Operation::Reinstall { id } => {
+      let item = old
+        .mods
+        .iter()
+        .find(|item| {
+          valid_id(&id) && item.id == id && item.kind == Kind::Files && item.listing.is_none()
+        })
+        .ok_or_else(|| invalid("The local archive is unavailable."))?;
+      let name = item
+        .original_name
+        .as_deref()
+        .ok_or_else(|| invalid("Import the original archive to reinstall this mod."))?;
+      return add_package(
+        game,
+        &base,
+        &old,
+        item.clone(),
+        &library::archive_path(&base, &id),
+        name,
+        Some(&id),
+      );
     }
     Operation::Launch { modded } => {
       let app_id = game
@@ -594,10 +682,18 @@ fn revive(game: &Game, app: &AppHandle, operation: Operation) -> Result<Library>
       {
         let folder = library::package_dir(&base, &id);
         let executable = folder.join(packages::COMPANION);
-        if !packages::inspect(&executable)?.is_some_and(|meta| meta.is_file())
-          || packages::hash(&executable)?
-            != "1cea01d95c22fdd8294904d347a1914efaf8e00a5f15b82598dc36494c227b17"
-        {
+        if !packages::inspect(&executable)?.is_some_and(|meta| meta.is_file()) || {
+          let item = old
+            .mods
+            .iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| invalid("Practice Display is unavailable."))?;
+          let expected = item
+            .executable_sha256
+            .as_deref()
+            .unwrap_or("1cea01d95c22fdd8294904d347a1914efaf8e00a5f15b82598dc36494c227b17");
+          packages::hash(&executable)? != expected
+        } {
           return Err(invalid(
             "Practice Display failed its checksum. Download it again.",
           ));

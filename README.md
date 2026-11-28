@@ -6,7 +6,7 @@ A Windows x64 desktop app for browsing The Mod Pit and managing mods for Deadloc
 - [Published releases](https://github.com/brandonhenry/TheModPitModManager/releases)
 - [Upstream Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager)
 
-The Deadlock tools retain upstream VPKs, profiles, mod interchange and GameBanana support. Dota 2 supports packaged Workshop add-ons. Tekken 8 supports asset packs and the separate Practice Display for Offline Practice. The other catalog games support browsing and manual imports.
+The Deadlock tools retain upstream VPKs, profiles, mod interchange and GameBanana support. Dota 2 supports packaged Workshop add-ons. Tekken 8 supports asset packs and the separate Practice Display for Offline Practice. The other catalog games support browsing and manual imports. Existing Deadlock Mod Manager libraries appear on the Deadlock catalog page, where you can import local settings, profiles, and downloaded mods. Both apps continue to address the same installed Deadlock game files.
 
 This fork is distributed under [GPLv3](LICENSE.md) and keeps the upstream history and notices. The fork was implemented with Codex assistance.
 
@@ -20,7 +20,7 @@ pnpm --filter desktop check-types
 pnpm --filter desktop tauri build --bundles nsis
 ```
 
-The Windows workflow runs the package regression suite, builds and smoke tests the installer, and generates a SHA-256 checksum. The installer uses the current-user install mode.
+The Windows workflow builds and smoke tests the installer and generates a SHA-256 checksum. Run `cargo test --locked --manifest-path apps/desktop/Cargo.toml --lib pit_manager` for archive, loadout and migration regression tests. The installer uses the current-user install mode.
 
 ## Upstream project information
 

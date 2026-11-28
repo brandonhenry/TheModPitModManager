@@ -34,6 +34,7 @@ interface BatchUpdateDialogProps {
   onOpenChange: (open: boolean) => void;
   updates: ModUpdateCandidate[];
   isSingleMod?: boolean;
+  operation?: "update" | "reinstall" | "edition";
 }
 
 export const BatchUpdateDialog = ({
@@ -41,6 +42,7 @@ export const BatchUpdateDialog = ({
   onOpenChange,
   updates,
   isSingleMod = false,
+  operation = "update",
 }: BatchUpdateDialogProps) => {
   const { t } = useTranslation();
   const {
@@ -133,7 +135,13 @@ export const BatchUpdateDialog = ({
           });
   }
 
-  let updateLabel = t(isSingleMod ? "modDetail.updateMod" : "myMods.updateAll");
+  const operationLabel =
+    operation === "reinstall"
+      ? t("pit.reinstallMod")
+      : operation === "edition"
+        ? t("pit.changeEdition")
+        : t(isSingleMod ? "modDetail.updateMod" : "myMods.updateAll");
+  let updateLabel = operationLabel;
   if (hasFailures) {
     updateLabel = t(
       batchUpdateMutation.data
@@ -149,7 +157,8 @@ export const BatchUpdateDialog = ({
       return;
     }
     const pending = updatesRef.current;
-    prepareUpdates(pending);
+    prepareUpdates(pending, operation === "edition");
+    if (operation !== "update") return;
     // Update checks reuse a cached file list; authors who replace files would
     // leave it pointing at ids GameBanana no longer serves.
     let cancelled = false;
@@ -176,7 +185,14 @@ export const BatchUpdateDialog = ({
       cancelled = true;
       setRefreshingFiles(false);
     };
-  }, [open, updateIds, prepareUpdates, queryClient, resetBatchUpdate]);
+  }, [
+    open,
+    updateIds,
+    operation,
+    prepareUpdates,
+    queryClient,
+    resetBatchUpdate,
+  ]);
 
   const handleSkip = (mod: ModUpdateCandidate["mod"], updatedAt: number) => {
     skipModUpdate(
@@ -254,9 +270,7 @@ export const BatchUpdateDialog = ({
         <DialogContent className='max-w-3xl max-h-[80vh] overflow-y-auto'>
           <DialogHeader>
             <DialogTitle>
-              {isSingleMod
-                ? t("modDetail.updateMod")
-                : t("myMods.batchUpdate.title")}
+              {isSingleMod ? operationLabel : t("myMods.batchUpdate.title")}
             </DialogTitle>
             <DialogDescription>
               {t("myMods.batchUpdate.description")}

@@ -102,68 +102,74 @@ export const useBatchUpdate = () => {
     (state) => state.setBatchUpdateProgress,
   );
 
-  const prepareUpdates = useCallback((updates: ModUpdateCandidate[]) => {
-    const localMods = usePersistedStore.getState().localMods;
-    const prepared = updates.map((update) => {
-      const localMod = localMods.find(
-        (m) => m.remoteId === update.mod.remoteId,
-      );
-
-      const selectedDownloads =
-        update.nativeInstallation?.mode === "components"
-          ? nativeComponentDownloads(
-              update.nativeInstallation,
-              localMod?.source?.componentIds ?? [],
-              update.downloads,
-            )
-          : selectUpdateDownloads(update.downloads, localMod);
-
-      const selectedFileTree = nativeManualFileTree(localMod, update.downloads);
-
-      return {
-        updatedAt: update.updatedAt,
-        downloads: update.downloads,
-        selectedDownloads,
-        selectedFileTree,
-        nativeInstallation: update.nativeInstallation,
-        nativeSelectionRequired:
-          !!update.nativeInstallation &&
-          !nativeChoicesFit(
-            update.nativeInstallation,
-            localMod?.source?.componentIds ?? [],
-          ),
-        mod: update.mod.source
-          ? {
-              ...update.mod,
-              source: {
-                ...update.mod.source,
-                componentIds: localMod?.source?.componentIds ?? [],
-              },
-            }
-          : update.mod,
-      };
-    });
-
-    setUpdatableMods((previous) => {
-      if (prepared.length === 0 && previous.length === 0) return previous;
-      return prepared.map((update) => {
-        const existing = previous.find(
-          (m) => m.mod.remoteId === update.mod.remoteId,
+  const prepareUpdates = useCallback(
+    (updates: ModUpdateCandidate[], chooseEdition = false) => {
+      const localMods = usePersistedStore.getState().localMods;
+      const prepared = updates.map((update) => {
+        const localMod = localMods.find(
+          (m) => m.remoteId === update.mod.remoteId,
         );
-        const keptDownloads = existing?.selectedDownloads.filter((selected) =>
-          update.downloads.some((d) => d.url === selected.url),
-        );
-        return existing && keptDownloads?.length
-          ? {
-              ...update,
-              selectedDownloads: keptDownloads,
-              selectedFileTree: existing.selectedFileTree,
-            }
-          : update;
+
+        const selectedDownloads =
+          update.nativeInstallation?.mode === "components"
+            ? nativeComponentDownloads(
+                update.nativeInstallation,
+                localMod?.source?.componentIds ?? [],
+                update.downloads,
+              )
+            : selectUpdateDownloads(update.downloads, localMod);
+
+        const selectedFileTree = chooseEdition
+          ? undefined
+          : nativeManualFileTree(localMod, update.downloads);
+
+        return {
+          updatedAt: update.updatedAt,
+          downloads: update.downloads,
+          selectedDownloads,
+          selectedFileTree,
+          nativeInstallation: update.nativeInstallation,
+          nativeSelectionRequired:
+            !!update.nativeInstallation &&
+            (chooseEdition ||
+              !nativeChoicesFit(
+                update.nativeInstallation,
+                localMod?.source?.componentIds ?? [],
+              )),
+          mod: update.mod.source
+            ? {
+                ...update.mod,
+                source: {
+                  ...update.mod.source,
+                  componentIds: localMod?.source?.componentIds ?? [],
+                },
+              }
+            : update.mod,
+        };
       });
-    });
-    return prepared;
-  }, []);
+
+      setUpdatableMods((previous) => {
+        if (prepared.length === 0 && previous.length === 0) return previous;
+        return prepared.map((update) => {
+          const existing = previous.find(
+            (m) => m.mod.remoteId === update.mod.remoteId,
+          );
+          const keptDownloads = existing?.selectedDownloads.filter((selected) =>
+            update.downloads.some((d) => d.url === selected.url),
+          );
+          return existing && keptDownloads?.length
+            ? {
+                ...update,
+                selectedDownloads: keptDownloads,
+                selectedFileTree: existing.selectedFileTree,
+              }
+            : update;
+        });
+      });
+      return prepared;
+    },
+    [],
+  );
 
   const confirmNativeChoices = (remoteId: string, componentIds: string[]) => {
     setUpdatableMods((previous) =>
@@ -193,6 +199,7 @@ export const useBatchUpdate = () => {
             },
           },
           selectedDownloads,
+          selectedFileTree: undefined,
           nativeSelectionRequired: false,
         };
       }),

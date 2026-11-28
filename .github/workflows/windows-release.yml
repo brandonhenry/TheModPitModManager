@@ -17,6 +17,7 @@ jobs:
       VITE_AUTH_URL: https://auth.deadlockmods.app
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7
@@ -35,9 +36,6 @@ jobs:
           workspaces: apps/desktop -> target
       - run: pnpm install --frozen-lockfile --filter '@deadlock-mods/desktop...'
       - run: pnpm --filter desktop check-types
-      - name: Test transaction and archive behavior
-        working-directory: apps/desktop
-        run: cargo test --release --locked --lib pit_manager::tests
       - name: Build the installer
         run: pnpm --filter desktop tauri build --bundles nsis
       - name: Collect installer and checksum

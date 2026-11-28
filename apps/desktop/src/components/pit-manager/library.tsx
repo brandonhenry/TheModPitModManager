@@ -2,26 +2,33 @@ import { FolderOpen, Plus, UploadSimple } from "@phosphor-icons/react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Game, Library, Operation } from "./api";
+import type { Game, InstallLink, Library, Listing, Operation } from "./api";
+import { LibraryRows } from "./library-rows";
 import { PitSelect } from "./select";
 
 export function LibraryPanel({
   game,
   library,
   busy,
+  listings,
+  checkingUpdates,
+  checkUpdates,
+  installRelease,
   run,
   onError,
 }: {
   game: Game;
   library: Library;
   busy: boolean;
+  listings: Listing[];
+  checkingUpdates: boolean;
+  checkUpdates: () => void;
+  installRelease: (link: InstallLink, replaceId: string) => void;
   run: (operation: Operation) => void;
   onError: (message: string) => void;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState("");
-  const [removeId, setRemoveId] = useState<string | null>(null);
-  const active = library.profiles[library.active];
   const choose = async (directory: boolean) => {
     try {
       const extensions =
@@ -123,71 +130,16 @@ export function LibraryPanel({
       {library.mods.length === 0 && (
         <p className='pit-muted'>{t("pit.libraryEmpty")}</p>
       )}
-      <ul className='pit-library'>
-        {library.mods.map((mod) => {
-          const enabled = active?.enabled.includes(mod.id) ?? false;
-          return (
-            <li key={mod.id}>
-              <div>
-                <strong>{mod.title}</strong>
-                <span>{mod.version}</span>
-              </div>
-              <div className='pit-row-actions'>
-                {mod.kind === "files" && (
-                  <button
-                    className='pit-button'
-                    disabled={busy || !library.root}
-                    aria-pressed={enabled}
-                    onClick={() =>
-                      run({ type: "enable", id: mod.id, enabled: !enabled })
-                    }>
-                    {t(enabled ? "pit.disable" : "pit.enable")}
-                  </button>
-                )}
-                {mod.kind === "companion" && (
-                  <button
-                    className='pit-button pit-primary'
-                    disabled={busy}
-                    onClick={() => run({ type: "runCompanion", id: mod.id })}>
-                    {t("pit.runCompanion")}
-                  </button>
-                )}
-                <button
-                  className='pit-button'
-                  disabled={busy}
-                  onClick={() => run({ type: "reveal", id: mod.id })}>
-                  {t("pit.reveal")}
-                </button>
-                {removeId === mod.id ? (
-                  <>
-                    <button
-                      className='pit-button pit-danger'
-                      disabled={busy}
-                      onClick={() => {
-                        setRemoveId(null);
-                        run({ type: "remove", id: mod.id });
-                      }}>
-                      {t("pit.confirmRemove")}
-                    </button>
-                    <button
-                      className='pit-button'
-                      onClick={() => setRemoveId(null)}>
-                      {t("pit.cancel")}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    className='pit-button'
-                    disabled={busy}
-                    onClick={() => setRemoveId(mod.id)}>
-                    {t("pit.remove")}
-                  </button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <LibraryRows
+        game={game}
+        library={library}
+        listings={listings}
+        busy={busy}
+        run={run}
+        installRelease={installRelease}
+        checkingUpdates={checkingUpdates}
+        checkUpdates={checkUpdates}
+      />
     </>
   );
 }

@@ -213,6 +213,9 @@ pub fn run() {
         .allow_directory(model_assets.directory(), false)?;
       app.manage(std::sync::Arc::new(model_assets));
 
+      if let Err(error) = pit_manager::migration::apply_pending(app.handle()) {
+        log::warn!("Could not apply the pending Deadlock import: {error}");
+      }
       state_file::inspect(&app.path().resolve(
         runtime_environment::state_store_path(),
         tauri::path::BaseDirectory::AppData,
@@ -311,6 +314,8 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       pit_manager::pit_take_links,
+      pit_manager::migration::pit_detect_deadlock,
+      pit_manager::migration::pit_import_deadlock,
       pit_manager::pit_deadlock_install,
       pit_manager::pit_install,
       pit_manager::pit_library,

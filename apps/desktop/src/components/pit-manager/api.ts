@@ -18,6 +18,7 @@ const artifactSchema = z.object({
   id: identifier,
   label: z.string(),
   size: z.number().nonnegative(),
+  sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
   installKind: z.enum([
     "deadlock-source",
     "dota-workshop",
@@ -63,6 +64,10 @@ export type LibraryMod = {
   kind: "files" | "companion" | "manual";
   listing: string | null;
   artifact: string | null;
+  release: string | null;
+  sha256: string | null;
+  targets: string[];
+  originalName: string | null;
 };
 export type Library = {
   root: string | null;
@@ -76,8 +81,8 @@ export type Operation =
   | { type: "import"; path: string }
   | { type: "profile"; name: string }
   | { type: "select"; index: number }
-  | { type: "enable"; id: string; enabled: boolean }
-  | { type: "remove" | "runCompanion" | "reveal"; id: string }
+  | { type: "enable"; id: string; enabled: boolean; replace?: string[] }
+  | { type: "remove" | "reinstall" | "runCompanion" | "reveal"; id: string }
   | { type: "launch"; modded: boolean };
 
 export const defaultGames: Game[] = [
@@ -124,8 +129,8 @@ export const getLibrary = (game: string) =>
   invoke<Library>("pit_library", { game });
 export const operate = (game: string, operation: Operation) =>
   invoke<Library>("pit_operation", { game, operation });
-export const install = (link: InstallLink) =>
-  invoke<Library>("pit_install", { link });
+export const install = (link: InstallLink, replaceId?: string) =>
+  invoke<Library>("pit_install", { link, replaceId });
 export const installDeadlock = (link: InstallLink) =>
   invoke<void>("pit_deadlock_install", { link });
 
