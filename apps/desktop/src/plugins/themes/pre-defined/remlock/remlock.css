@@ -61,6 +61,12 @@
   background-attachment: fixed;
 }
 
+.remlock-theme-active:has([data-pit-custom-backdrop]) main::before,
+.remlock-theme-active.app-background-sidebar:has([data-pit-custom-backdrop])
+  [data-sidebar="sidebar"]::before {
+  display: none;
+}
+
 .remlock-theme-active [data-sidebar="sidebar"] {
   --remlock-pattern-dim: 0.8;
 }

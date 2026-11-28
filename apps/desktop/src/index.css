@@ -837,6 +837,10 @@
   }
 }
 
+:is(.theme-backdrop-active, .remlock-theme-active) [data-pit-default-backdrop] {
+  display: none;
+}
+
 /* Set by AppBackground when the background image covers the sidebar too. */
 .app-background-sidebar [data-sidebar="sidebar"] {
   background-color: transparent;

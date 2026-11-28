@@ -1,9 +1,7 @@
 import { useEffect } from "react";
-import { createPortal } from "react-dom";
 import workshop from "./pit-manager/workshop.webp";
 import { usePersistedStore } from "@/lib/store";
 
-/** Paints the user's background image behind the app, above any theme backdrop. */
 const AppBackground = () => {
   const {
     image,
@@ -37,25 +35,32 @@ const AppBackground = () => {
     };
   }, [image, includeSidebar, includeTopBar, includeBottomBar]);
 
-  return createPortal(
+  if (!image) {
+    return (
+      <div
+        aria-hidden
+        className='pointer-events-none absolute inset-x-0 top-0 z-0 h-[65vh] bg-contain bg-no-repeat opacity-55'
+        data-pit-default-backdrop
+        style={{
+          backgroundImage: `url(${JSON.stringify(workshop)})`,
+          backgroundPosition: "right top",
+          maskImage: "linear-gradient(to bottom, black, transparent)",
+        }}
+      />
+    );
+  }
+
+  return (
     <div
       aria-hidden
+      className='pointer-events-none absolute inset-0 z-0 bg-cover bg-center'
+      data-pit-custom-backdrop={opacity > 0 ? true : undefined}
       style={{
-        position: "fixed",
-        inset: 0,
-        backgroundImage: image
-          ? `url(${JSON.stringify(image)})`
-          : `linear-gradient(180deg, transparent, hsl(var(--background)) 62vh), url(${JSON.stringify(workshop)})`,
-        backgroundSize: image ? "cover" : "100% 65vh, auto 65vh",
-        backgroundPosition: image ? "center" : "right top",
-        backgroundRepeat: "no-repeat",
-        pointerEvents: "none",
-        opacity: image ? opacity / 100 : 0.55,
-        filter: image && blur ? `blur(${blur}px)` : undefined,
-        zIndex: 0,
+        backgroundImage: `url(${JSON.stringify(image)})`,
+        opacity: opacity / 100,
+        filter: blur ? `blur(${blur}px)` : undefined,
       }}
-    />,
-    document.body,
+    />
   );
 };
 

@@ -4,6 +4,7 @@ import {
   SidebarProvider,
 } from "@deadlock-mods/ui/components/sidebar";
 import { Toaster } from "@deadlock-mods/ui/components/sonner";
+import AppBackground from "./components/app-background";
 import { BisectRenderer } from "./components/bisect/bisect-renderer";
 import { BulkActionRecapDialog } from "./components/my-mods/bulk-action-recap-dialog";
 import { FeatureHintsRenderer } from "./components/feature-hints/feature-hints-renderer";
@@ -31,9 +32,10 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <>
-      <div className='flex h-screen w-screen flex-col overflow-hidden'>
+      <div className='relative isolate flex h-screen w-screen flex-col overflow-hidden'>
+        <AppBackground />
         <ScrollBackButtonProvider>
-          <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+          <SidebarProvider className='relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden'>
             <Titlebar />
             {deadlock && <GameConfigBanner />}
             {deadlock && <BisectRenderer />}
