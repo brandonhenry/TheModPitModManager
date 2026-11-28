@@ -106,7 +106,7 @@ fn read_gpu_compat_setting() -> String {
   };
 
   let store_path = data_dir
-    .join("dev.stormix.deadlock-mod-manager")
+    .join("com.themodpit.modmanager")
     .join("state.json");
 
   eprintln!("[GPU Compat] Reading state file: {}", store_path.display());

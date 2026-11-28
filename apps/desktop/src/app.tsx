@@ -101,7 +101,7 @@ const App = ({ runtime, storage }: AppProps) => {
     downloadProgress,
     handleUpdate,
     handleDismiss,
-  } = useAutoUpdate(integrations?.updater !== "disabled");
+  } = useAutoUpdate(false);
 
   useEffect(() => {
     if (hasReportedStorageFailure.current) return;

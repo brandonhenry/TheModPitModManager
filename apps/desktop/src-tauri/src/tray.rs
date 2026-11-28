@@ -43,7 +43,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
   let show = MenuItem::with_id(
     app,
     MENU_SHOW,
-    "Show Deadlock Mod Manager",
+    "Show The Mod Pit Mod Manager",
     true,
     None::<&str>,
   )?;
@@ -51,7 +51,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
   let menu = Menu::with_items(app, &[&show, &quit_item])?;
 
   let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-    .tooltip("Deadlock Mod Manager")
+    .tooltip("The Mod Pit Mod Manager")
     .menu(&menu)
     .show_menu_on_left_click(false)
     .on_menu_event(|app, event| match event.id().as_ref() {

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { Dialog } from "@deadlock-mods/ui/components/dialog";
 import {
   SidebarInset,
@@ -23,6 +25,7 @@ import { usePageTracking } from "./hooks/use-page-tracking";
 import { useWhatsNew } from "./hooks/use-whats-new";
 
 export const Layout = ({ children }: { children: React.ReactNode }) => {
+  const { t } = useTranslation();
   const { showWhatsNew, markVersionAsSeen } = useWhatsNew();
   usePageTracking();
   useExternalPluginNotifications();
@@ -33,6 +36,13 @@ export const Layout = ({ children }: { children: React.ReactNode }) => {
         <ScrollBackButtonProvider>
           <SidebarProvider className='flex min-h-0 flex-1 flex-col overflow-hidden'>
             <Titlebar />
+            <div className='border-b border-border bg-background px-4 py-1'>
+              <Link
+                className='text-sm text-primary underline-offset-4 hover:underline'
+                to='/manager'>
+                {t("pit.backToGames")}
+              </Link>
+            </div>
             <GameConfigBanner />
             <BisectRenderer />
             <div className='relative flex min-h-0 flex-1 overflow-hidden'>

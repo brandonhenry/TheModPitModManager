@@ -86,6 +86,9 @@ pub fn apply_to_context(context: &mut tauri::Context<AppRuntime>) {
   }
 
   let identifier = context.config().identifier.clone();
+  if identifier == "com.themodpit.modmanager" {
+    return;
+  }
   let channel = resolve_channel(&identifier);
 
   let endpoints = endpoints_for(&channel);

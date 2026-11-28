@@ -47,6 +47,7 @@ mod steam_user;
 #[cfg_attr(target_os = "linux", path = "tray_linux.rs")]
 mod tray;
 mod updater_channel;
+mod pit_manager;
 mod utils;
 mod vpk_archive_cache;
 
@@ -309,6 +310,11 @@ pub fn run() {
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
+      pit_manager::pit_take_links,
+      pit_manager::pit_deadlock_install,
+      pit_manager::pit_install,
+      pit_manager::pit_library,
+      pit_manager::pit_operation,
       #[cfg(feature = "plugins")]
       commands::external_plugins::external_plugins_set_enabled,
       #[cfg(feature = "plugins")]

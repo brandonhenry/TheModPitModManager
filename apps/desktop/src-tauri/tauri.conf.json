@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Deadlock Mod Manager",
-  "version": "../package.json",
-  "identifier": "dev.stormix.deadlock-mod-manager",
+  "productName": "The Mod Pit Mod Manager",
+  "mainBinaryName": "TheModPitModManager",
+  "version": "0.1.0",
+  "identifier": "com.themodpit.modmanager",
   "build": {
     "beforeDevCommand": "pnpm ui:dev",
     "devUrl": "http://localhost:1420",
@@ -12,28 +13,32 @@
   "app": {
     "windows": [
       {
-        "title": "Deadlock Mod Manager",
+        "title": "The Mod Pit Mod Manager",
         "width": 1440,
         "height": 900,
         "decorations": false,
         "label": "main",
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "minWidth": 740,
+        "minHeight": 550
       }
     ],
     "security": {
       "csp": null,
-      "assetProtocol": { "enable": true, "scope": [] }
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
     }
   },
   "bundle": {
     "active": true,
-    "createUpdaterArtifacts": true,
-    "targets": ["deb", "rpm"],
+    "createUpdaterArtifacts": false,
+    "targets": ["nsis"],
     "windows": {
       "nsis": {
-        "installerIcon": "icons/icon.ico",
-        "headerImage": "installer/header.bmp",
-        "sidebarImage": "installer/sidebar.bmp"
+        "installerIcon": "icons/pit/icon.ico",
+        "installMode": "currentUser"
       }
     },
     "linux": {
@@ -45,11 +50,11 @@
       }
     },
     "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/pit/32x32.png",
+      "icons/pit/128x128.png",
+      "icons/pit/128x128@2x.png",
+      "icons/pit/icon.icns",
+      "icons/pit/icon.ico"
     ]
   },
   "plugins": {
@@ -58,13 +63,11 @@
         "installMode": "passive"
       },
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkzMkQ2MkQwOUVEMTdGNTEKUldSUmY5R2UwR0l0azBvd0cvaXhnWEtlMUhjdjZLallKVjRUU240ZlFtOXd3SG5mbnVUWWp0ci8K",
-      "endpoints": [
-        "https://github.com/deadlock-mod-manager/deadlock-mod-manager/releases/latest/download/latest.json"
-      ]
+      "endpoints": []
     },
     "deep-link": {
       "desktop": {
-        "schemes": ["deadlock-mod-manager", "deadlock-modmanager", "dlmm"]
+        "schemes": ["themodpit"]
       }
     }
   }

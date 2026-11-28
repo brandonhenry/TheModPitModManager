@@ -8,7 +8,7 @@ use crate::commands::deep_link::DeepLinkData;
 use crate::commands::remote_install::{Pairing, PendingPairing};
 use crate::providers::native_sources;
 
-pub const SCHEMES: &[&str] = &["deadlock-mod-manager:", "deadlock-modmanager:", "dlmm:"];
+pub const SCHEMES: &[&str] = &["deadlock-mod-manager:", "deadlock-modmanager:", "dlmm:", "themodpit:"];
 
 pub const EVENT_OIDC_CALLBACK: &str = "oidc-callback-received";
 pub const EVENT_OIDC_ERROR: &str = "oidc-callback-error";
@@ -148,6 +148,10 @@ pub fn handle_deep_link_url(
   app_handle: &AppHandle,
   url: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
+  if url.starts_with("themodpit:") {
+    crate::pit_manager::queue_link(app_handle, url);
+    return Ok(());
+  }
   log::info!("[DeepLink] Processing deep link URL");
 
   let data_part = match strip_scheme(url) {

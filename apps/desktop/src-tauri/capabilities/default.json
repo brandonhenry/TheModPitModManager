@@ -44,6 +44,9 @@
       "identifier": "http:default",
       "allow": [
         {
+          "url": "https://themodpit.com/api/v1/manager/**"
+        },
+        {
           "url": "https://gamebanana.com/**"
         },
         {

@@ -1,3 +1,29 @@
+# The Mod Pit Mod Manager
+
+A Windows x64 desktop app for browsing The Mod Pit and managing mods for Deadlock, Dota 2 and Tekken 8.
+
+- [Download and documentation](https://themodpit.com/mod-manager)
+- [Published releases](https://github.com/brandonhenry/TheModPitModManager/releases)
+- [Upstream Deadlock Mod Manager](https://github.com/deadlock-mod-manager/deadlock-mod-manager)
+
+The Deadlock tools retain upstream VPKs, profiles, mod interchange and GameBanana support. Dota 2 supports packaged Workshop add-ons. Tekken 8 supports asset packs and the separate Practice Display for Offline Practice. The other catalog games support browsing and manual imports.
+
+This fork is distributed under [GPLv3](LICENSE.md) and keeps the upstream history and notices. The fork was implemented with Codex assistance.
+
+## Build
+
+Install Node 24.22.1, the pinned pnpm version, Bun 1.4.5 or newer, stable Rust, and Protocol Buffers. On Windows install the Visual Studio C++ build tools and WebView2 if needed.
+
+```sh
+pnpm install --frozen-lockfile --filter '@deadlock-mods/desktop...'
+pnpm --filter desktop check-types
+pnpm --filter desktop tauri build --bundles nsis
+```
+
+The Windows workflow runs the package regression suite, builds and smoke tests the installer, and generates a SHA-256 checksum. The installer uses the current-user install mode.
+
+## Upstream project information
+
 <!-- Improved compatibility of back to top link: See: https://github.com/othneildrew/Best-README-Template/pull/73 -->
 
 <a id="readme-top"></a>

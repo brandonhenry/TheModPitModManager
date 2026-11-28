@@ -1,0 +1,72 @@
+name: Windows x64 build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 65
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+      VITE_API_URL: https://api.deadlockmods.app
+      VITE_WEB_URL: https://deadlockmods.app
+      VITE_AUTH_URL: https://auth.deadlockmods.app
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.22.1"
+      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop -> target
+      - run: pnpm install --frozen-lockfile --filter '@deadlock-mods/desktop...'
+      - run: pnpm --filter desktop check-types
+      - name: Test transaction and archive behavior
+        working-directory: apps/desktop
+        run: cargo test --release --locked --lib pit_manager::tests
+      - name: Build the installer
+        run: pnpm --filter desktop tauri build --bundles nsis
+      - name: Collect installer and checksum
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem apps/desktop/target/release/bundle/nsis/*-setup.exe)
+          if ($installer.Count -ne 1) { throw "Expected one Windows setup executable" }
+          New-Item -ItemType Directory release | Out-Null
+          $name = "TheModPitModManager-Windows-x64-setup.exe"
+          Copy-Item $installer[0].FullName "release/$name"
+          $hash = (Get-FileHash -Algorithm SHA256 "release/$name").Hash.ToLowerInvariant()
+          Set-Content -Encoding ascii release/SHA256SUMS.txt "$hash  $name"
+      - name: Smoke test installed executable
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "ModPitSmoke"
+          $installer = Start-Process -FilePath (Resolve-Path release/TheModPitModManager-Windows-x64-setup.exe) -ArgumentList "/S", "/D=$path" -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Installer exited with $($installer.ExitCode)" }
+          $app = Join-Path $path "TheModPitModManager.exe"
+          if (!(Test-Path $app)) { throw "App executable missing after install" }
+          $process = Start-Process -FilePath $app -PassThru
+          try {
+            Start-Sleep -Seconds 14
+            if ($process.HasExited) { throw "App exited during startup with $($process.ExitCode)" }
+          } finally {
+            if (!$process.HasExited) { Stop-Process -Id $process.Id }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TheModPitModManager-Windows-x64
+          path: release/
+          if-no-files-found: error

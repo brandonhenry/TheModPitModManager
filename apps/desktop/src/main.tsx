@@ -4,6 +4,7 @@ import React, { type ReactNode, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import App from "./app";
+import PitManager, { PitLinkListener } from "./components/pit-manager/page";
 import { useExperimentalFeature } from "./hooks/use-experimental-feature";
 import { useFeatureEnabled } from "./hooks/use-feature-enabled";
 import { queryClient } from "./lib/client";
@@ -43,6 +44,12 @@ if (import.meta.env.VITE_DMM_E2E_HARNESS === "1") {
 }
 
 const application = await initializeApplication();
+if (
+  window.location.pathname === "/" &&
+  import.meta.env.VITE_DMM_E2E_HARNESS !== "1"
+) {
+  window.history.replaceState(null, "", "/manager");
+}
 
 const MapsRouteGate = () => {
   const isEnabled = useExperimentalFeature("custom-maps");
@@ -71,7 +78,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <QueryClientProvider client={queryClient}>
       <Suspense fallback={<Splash />}>
         <BrowserRouter>
+          <PitLinkListener />
           <Routes>
+            <Route element={<PitManager />} path='/manager' />
             {import.meta.env.DEV && (
               <Route element={<DebugViewer />} path='/debug/viewer/:modId?' />
             )}
@@ -83,6 +92,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                 />
               }>
               <Route element={<Dashboard />} path='/' />
+              <Route element={<Dashboard />} path='/deadlock-tools' />
               <Route element={<MyMods />} path='/my-mods' />
               <Route element={<GetMods />} path='/mods' />
 

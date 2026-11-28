@@ -1,6 +1,6 @@
-export const APP_NAME = "Deadlock Mod Manager";
+export const APP_NAME = "The Mod Pit Mod Manager";
 export const GITHUB_REPO =
-  "https://github.com/deadlock-mod-manager/deadlock-mod-manager";
+  "https://github.com/brandonhenry/TheModPitModManager";
 export const REDDIT_URL = "https://www.reddit.com/r/DeadlockModManager/";
 export const X_URL = "https://x.com/DLModManager";
 export const DISCORD_URL = "https://deadlockmods.app/discord";
@@ -11,7 +11,7 @@ export const NETWORK_ACTIVITY_DOCS_URL =
 export const UPDATE_ROLLBACK_DOCS_URL =
   "https://docs.deadlockmods.app/using-mod-manager/update-channels#rolling-back-to-an-earlier-version";
 export const APP_DESCRIPTION =
-  'Deadlock Mod Manager is a tool for installing and managing mods for the Valve game "Deadlock".';
+  "Manage mods for multiple games. Deadlock tools are based on the upstream Deadlock Mod Manager.";
 export const COPYRIGHT =
   "Not affiliated with Valve. Deadlock, and the Deadlock logo are registered trademarks of Valve Corporation.";
 
